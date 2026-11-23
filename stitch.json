@@ -1,0 +1,21 @@
+{
+  "projectId": "12354075556938818470",
+  "projectTitle": "EduEquity India",
+  "stitchUrl": "https://stitch.withgoogle.com/projects/12354075556938818470",
+  "deviceType": "DESKTOP",
+  "designSystem": {
+    "name": "assets/58d2f30534624dc985c1ef787fdd5031",
+    "displayName": "EduEquity India",
+    "primaryColor": "#0A192F",
+    "secondaryColor": "#EA580C",
+    "tertiaryColor": "#10B981"
+  },
+  "screens": [
+    {
+      "id": "c9d7184c6149475caf70452348e98b5a",
+      "title": "EduEquity India - National Equity Dashboard",
+      "localHtmlPath": "artifacts/stitch/dashboard.html",
+      "resourceName": "projects/12354075556938818470/screens/c9d7184c6149475caf70452348e98b5a"
+    }
+  ]
+}

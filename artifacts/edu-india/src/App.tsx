@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AuthProvider } from "@/context/AuthContext";
 
 const Home = lazy(() => import("@/pages/home"));
 const Overview = lazy(() => import("@/pages/overview"));
@@ -62,7 +63,9 @@ function Router() {
             <Route path="/get-involved" component={GetInvolved} />
             <Route path="/policy" component={PolicyRecommendations} />
             <Route path="/state-map" component={IndiaMap} />
+            <Route path="/india-map" component={IndiaMap} />
             <Route path="/colleges" component={Institutions} />
+            <Route path="/institutions" component={Institutions} />
             <Route path="/exams" component={Exams} />
             <Route component={NotFound} />
           </Switch>
@@ -77,10 +80,12 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-          <Router />
-        </WouterRouter>
-        <Toaster />
+        <AuthProvider>
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+            <Router />
+          </WouterRouter>
+          <Toaster />
+        </AuthProvider>
       </TooltipProvider>
     </QueryClientProvider>
   );

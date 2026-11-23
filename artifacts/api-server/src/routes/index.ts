@@ -9,6 +9,7 @@ import donateRouter from "./donate";
 import stateStatsRouter from "./state-stats";
 import institutionsRouter from "./institutions";
 import examsRouter from "./exams";
+import authRouter from "./auth";
 
 const router: IRouter = Router();
 
@@ -32,5 +33,6 @@ router.use(staticCache(ONE_DAY), interventionsRouter);
 router.use(staticCache(ONE_DAY), caseStudiesRouter);
 router.use(staticCache(ONE_DAY), fundingRouter);
 router.use(donateRouter);
+router.use(authRouter);
 
 export default router;

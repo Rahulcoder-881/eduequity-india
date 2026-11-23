@@ -4,14 +4,9 @@
 
 An interactive education-equity dashboard that makes barriers to learning in India easier to explore. EduEquity India brings education indicators, demographic context, state-level insights, and action-oriented resources together in one place.
 
-**[Open the live demo →](https://edu-india-hub--sharmarahulkuma.replit.app)**  
-Browse the [overview dashboard](https://edu-india-hub--sharmarahulkuma.replit.app/overview), [India map](https://edu-india-hub--sharmarahulkuma.replit.app/india-map), or [institution search](https://edu-india-hub--sharmarahulkuma.replit.app/institutions).
-
 ## Dashboard preview
 
-<a href="https://edu-india-hub--sharmarahulkuma.replit.app/overview">
-  <img src="screenshots/education-dashboard-overview.jpg" alt="EduEquity India dashboard showing education demographics and dropout-rate comparisons" width="100%">
-</a>
+![EduEquity India dashboard showing education demographics and dropout-rate comparisons](screenshots/education-dashboard-overview.jpg)
 
 ## What you can explore
 
@@ -30,23 +25,34 @@ The dashboard presents its sources next to relevant visualizations—for example
 ## Technology
 
 - React, TypeScript, and Vite
-- Express API service
+- Express 5 API service
 - PNPM workspace
 
 ## Run and build
 
 This repository is a PNPM workspace with separate web and API services.
 
+### 1. Install dependencies
 ```bash
 pnpm install
+```
+
+### 2. Build
+```bash
 pnpm run build
 ```
 
-For development, run the API and web services in separate terminals:
+### 3. Development
+Run the API and web services:
 
+**API Server:**
 ```bash
-pnpm --filter @workspace/api-server run dev
-pnpm --filter @workspace/edu-india run dev
+PORT=8080 pnpm --filter @workspace/api-server run dev
 ```
 
-The app expects API requests under `/api`. The Replit workspace routes these to the API service; when running outside Replit, configure a local reverse proxy for `/api` to reach the API server.
+**Web Frontend:**
+```bash
+PORT=3000 pnpm --filter @workspace/edu-india run dev
+```
+
+Vite proxies `/api` requests to `http://localhost:8080` during development, allowing seamless local development without external proxies or platform dependencies.

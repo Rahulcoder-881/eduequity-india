@@ -1,9 +1,9 @@
-import { ReplitConnectors } from "@replit/connectors-sdk";
 import { logger } from "./logger";
 
 const notificationEmail = process.env.NOTIFICATION_EMAIL?.trim();
 const fromAddress =
   process.env.EMAIL_FROM?.trim() ?? "EduEquity India <onboarding@resend.dev>";
+const resendApiKey = process.env.RESEND_API_KEY?.trim();
 
 type SubmissionEmail = {
   subject: string;
@@ -32,16 +32,27 @@ async function sendSubmissionEmail({
   html,
 }: SubmissionEmail): Promise<void> {
   if (!notificationEmail) {
-    logger.error(
+    logger.warn(
+      { subject },
       "Submission email skipped because NOTIFICATION_EMAIL is not configured",
     );
     return;
   }
 
-  const connectors = new ReplitConnectors();
-  const response = await connectors.proxy("resend", "/emails", {
+  if (!resendApiKey) {
+    logger.info(
+      { subject, to: notificationEmail, replyTo },
+      "RESEND_API_KEY not set. Email notification logged in development mode.",
+    );
+    return;
+  }
+
+  const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${resendApiKey}`,
+    },
     body: JSON.stringify({
       from: fromAddress,
       to: [notificationEmail],
@@ -53,8 +64,9 @@ async function sendSubmissionEmail({
   });
 
   if (!response.ok) {
+    const errorText = await response.text().catch(() => "");
     logger.error(
-      { statusCode: response.status, subject },
+      { statusCode: response.status, errorText, subject },
       "Submission notification email was rejected by Resend",
     );
     return;

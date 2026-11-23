@@ -3,7 +3,6 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
 import fs from "fs";
-import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 
 const rawPort = process.env.PORT;
 // PORT is only required when running the dev/preview server, not during build
@@ -26,12 +25,12 @@ const PAGES = [
 ];
 
 function getSiteUrl(): string {
-  const domains = process.env.REPLIT_DOMAINS;
+  const domains = process.env.APP_URL || process.env.VITE_APP_URL || process.env.SITE_URL;
   if (domains) {
     const first = domains.split(",")[0].trim();
-    return `https://${first}`;
+    return first.startsWith("http") ? first : `https://${first}`;
   }
-  return "https://localhost";
+  return "http://localhost:3000";
 }
 
 function buildSitemap(siteUrl: string): string {
@@ -96,22 +95,8 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    runtimeErrorOverlay(),
     robotsPlugin(),
     sitemapPlugin(),
-    ...(process.env.NODE_ENV !== "production" &&
-    process.env.REPL_ID !== undefined
-      ? [
-          await import("@replit/vite-plugin-cartographer").then((m) =>
-            m.cartographer({
-              root: path.resolve(import.meta.dirname, ".."),
-            }),
-          ),
-          await import("@replit/vite-plugin-dev-banner").then((m) =>
-            m.devBanner(),
-          ),
-        ]
-      : []),
   ],
   resolve: {
     alias: {
@@ -154,10 +139,22 @@ export default defineConfig({
       strict: true,
       deny: ["**/.*"],
     },
+    proxy: {
+      "/api": {
+        target: "http://127.0.0.1:8080",
+        changeOrigin: true,
+      },
+    },
   },
   preview: {
     port,
     host: "0.0.0.0",
     allowedHosts: true,
+    proxy: {
+      "/api": {
+        target: "http://127.0.0.1:8080",
+        changeOrigin: true,
+      },
+    },
   },
 });
