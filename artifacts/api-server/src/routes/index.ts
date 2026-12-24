@@ -10,20 +10,37 @@ import stateStatsRouter from "./state-stats";
 import institutionsRouter from "./institutions";
 import examsRouter from "./exams";
 import authRouter from "./auth";
+import researchRouter from "./research";
 
 const router: IRouter = Router();
 
 function staticCache(maxAgeSeconds: number) {
-  return (_req: Request, res: Response, next: NextFunction) => {
-    res.set("Cache-Control", `public, max-age=${maxAgeSeconds}, stale-while-revalidate=${maxAgeSeconds * 2}`);
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (req.method === "GET" || req.method === "HEAD") {
+      res.set("Cache-Control", `public, max-age=${maxAgeSeconds}, stale-while-revalidate=${maxAgeSeconds * 2}`);
+    }
     next();
   };
+}
+
+function noStore(_req: Request, res: Response, next: NextFunction) {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  res.setHeader("Pragma", "no-cache");
+  next();
 }
 
 const ONE_HOUR = 3600;
 const ONE_DAY = 86400;
 
+// Non-cacheable endpoints mounted first so staticCache never leaks onto them
 router.use(healthRouter);
+router.use("/auth", noStore);
+router.use(authRouter);
+router.use("/donate", noStore);
+router.use("/contact", noStore);
+router.use(donateRouter);
+
+// Public read-only reference datasets
 router.use(staticCache(ONE_HOUR), statsRouter);
 router.use(staticCache(ONE_DAY), stateStatsRouter);
 router.use(staticCache(ONE_DAY), institutionsRouter);
@@ -32,7 +49,6 @@ router.use(staticCache(ONE_DAY), barriersRouter);
 router.use(staticCache(ONE_DAY), interventionsRouter);
 router.use(staticCache(ONE_DAY), caseStudiesRouter);
 router.use(staticCache(ONE_DAY), fundingRouter);
-router.use(donateRouter);
-router.use(authRouter);
+router.use(staticCache(ONE_DAY), researchRouter);
 
 export default router;

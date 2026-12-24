@@ -1,9 +1,13 @@
 import { logger } from "./logger";
+import { sanitizeEmail, sanitizeHeaderValue } from "./sanitize";
 
 const notificationEmail = process.env.NOTIFICATION_EMAIL?.trim();
-const fromAddress =
-  process.env.EMAIL_FROM?.trim() ?? "EduEquity India <onboarding@resend.dev>";
+const fromAddress = sanitizeHeaderValue(
+  process.env.EMAIL_FROM?.trim() ?? "EduEquity India <onboarding@resend.dev>",
+);
 const resendApiKey = process.env.RESEND_API_KEY?.trim();
+
+const EMAIL_TIMEOUT_MS = 10_000;
 
 type SubmissionEmail = {
   subject: string;
@@ -31,9 +35,12 @@ async function sendSubmissionEmail({
   text,
   html,
 }: SubmissionEmail): Promise<void> {
+  const safeSubject = sanitizeHeaderValue(subject);
+  const safeReplyTo = sanitizeEmail(replyTo);
+
   if (!notificationEmail) {
     logger.warn(
-      { subject },
+      { subject: safeSubject },
       "Submission email skipped because NOTIFICATION_EMAIL is not configured",
     );
     return;
@@ -41,7 +48,7 @@ async function sendSubmissionEmail({
 
   if (!resendApiKey) {
     logger.info(
-      { subject, to: notificationEmail, replyTo },
+      { subject: safeSubject },
       "RESEND_API_KEY not set. Email notification logged in development mode.",
     );
     return;
@@ -49,6 +56,7 @@ async function sendSubmissionEmail({
 
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST",
+    signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${resendApiKey}`,
@@ -56,23 +64,22 @@ async function sendSubmissionEmail({
     body: JSON.stringify({
       from: fromAddress,
       to: [notificationEmail],
-      reply_to: replyTo,
-      subject,
+      reply_to: safeReplyTo,
+      subject: safeSubject,
       text,
       html,
     }),
   });
 
   if (!response.ok) {
-    const errorText = await response.text().catch(() => "");
     logger.error(
-      { statusCode: response.status, errorText, subject },
+      { statusCode: response.status, subject: safeSubject },
       "Submission notification email was rejected by Resend",
     );
     return;
   }
 
-  logger.info({ subject }, "Submission notification email sent");
+  logger.info({ subject: safeSubject }, "Submission notification email sent");
 }
 
 export function queueDonationNotification(input: {
@@ -82,18 +89,19 @@ export function queueDonationNotification(input: {
   currency: string;
   message?: string | null;
 }): void {
+  const safeName = sanitizeHeaderValue(input.name);
   const message = input.message?.trim() || "(No message provided)";
-  const subject = `New donation pledge from ${input.name}`;
+  const subject = `New donation pledge from ${safeName}`;
   const text = [
     "New donation pledge",
-    `Name: ${input.name}`,
+    `Name: ${safeName}`,
     `Email: ${input.email}`,
     `Amount: ${input.currency} ${input.amount}`,
     `Message: ${message}`,
   ].join("\n");
   const html = [
     "<h2>New donation pledge</h2>",
-    row("Name", input.name),
+    row("Name", safeName),
     row("Email", input.email),
     row("Amount", `${input.currency} ${input.amount}`),
     row("Message", message),
@@ -116,21 +124,24 @@ export function queueContactNotification(input: {
   message: string;
   type: string;
 }): void {
-  const subject = `New ${input.type} inquiry from ${input.name}`;
+  const safeName = sanitizeHeaderValue(input.name);
+  const safeType = sanitizeHeaderValue(input.type);
+  const safeUserSubject = sanitizeHeaderValue(input.subject);
+  const subject = `New ${safeType} inquiry from ${safeName}`;
   const text = [
     "New contact inquiry",
-    `Type: ${input.type}`,
-    `Name: ${input.name}`,
+    `Type: ${safeType}`,
+    `Name: ${safeName}`,
     `Email: ${input.email}`,
-    `Subject: ${input.subject}`,
+    `Subject: ${safeUserSubject}`,
     `Message: ${input.message}`,
   ].join("\n");
   const html = [
     "<h2>New contact inquiry</h2>",
-    row("Type", input.type),
-    row("Name", input.name),
+    row("Type", safeType),
+    row("Name", safeName),
     row("Email", input.email),
-    row("Subject", input.subject),
+    row("Subject", safeUserSubject),
     row("Message", input.message),
   ].join("");
 

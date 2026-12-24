@@ -143,6 +143,16 @@ export const ListCaseStudiesResponseItem = zod.object({
       url: zod.string(),
     }),
   ),
+  inDepthBrief: zod
+    .object({
+      summary: zod.string(),
+      historicalContext: zod.string(),
+      implementationModel: zod.string(),
+      challengesFaced: zod.string(),
+      systemicLegacy: zod.string(),
+    })
+    .optional(),
+  isArchival: zod.boolean().optional(),
 });
 export const ListCaseStudiesResponse = zod.array(ListCaseStudiesResponseItem);
 

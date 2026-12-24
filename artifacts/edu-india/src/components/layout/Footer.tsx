@@ -3,7 +3,7 @@ import { ExternalLink } from "lucide-react";
 
 const govPortals = [
   { name: "Know Your School (UDISE+)", url: "https://kys.udiseplus.gov.in" },
-  { name: "School Report Cards (NCERT)", url: "http://schoolreportcards.in" },
+  { name: "School Report Cards (NCERT)", url: "https://schoolreportcards.in" },
   { name: "UDISE+ Data Portal", url: "https://udiseplus.gov.in" },
   { name: "National Scholarship Portal", url: "https://scholarships.gov.in" },
   { name: "DIKSHA Learning Platform", url: "https://diksha.gov.in" },
@@ -115,7 +115,7 @@ export function Footer() {
               <ul className="space-y-3 text-sm">
                 {[
                   { name: "Know Your School", url: "https://kys.udiseplus.gov.in" },
-                  { name: "School Report Cards", url: "http://schoolreportcards.in" },
+                  { name: "School Report Cards", url: "https://schoolreportcards.in" },
                   { name: "UDISE+ Portal", url: "https://udiseplus.gov.in" },
                   { name: "DIKSHA Platform", url: "https://diksha.gov.in" },
                   { name: "Samagra Shiksha", url: "https://samagrashiksha.in" },

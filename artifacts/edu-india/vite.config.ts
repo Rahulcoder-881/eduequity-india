@@ -24,11 +24,28 @@ const PAGES = [
   { path: "/get-involved", priority: "0.7", changefreq: "monthly" },
 ];
 
+function escapeXml(value: string): string {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
+}
+
 function getSiteUrl(): string {
   const domains = process.env.APP_URL || process.env.VITE_APP_URL || process.env.SITE_URL;
   if (domains) {
     const first = domains.split(",")[0].trim();
-    return first.startsWith("http") ? first : `https://${first}`;
+    const candidate = first.startsWith("http") ? first : `https://${first}`;
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+        return parsed.origin;
+      }
+    } catch {
+      // Fall back to localhost when env var is malformed
+    }
   }
   return "http://localhost:3000";
 }
@@ -37,10 +54,21 @@ function buildSitemap(siteUrl: string): string {
   const today = new Date().toISOString().split("T")[0];
   const urls = PAGES.map(
     (p) =>
-      `  <url>\n    <loc>${siteUrl}${p.path}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${p.changefreq}</changefreq>\n    <priority>${p.priority}</priority>\n  </url>`,
+      `  <url>\n    <loc>${escapeXml(`${siteUrl}${p.path}`)}</loc>\n    <lastmod>${today}</lastmod>\n    <changefreq>${p.changefreq}</changefreq>\n    <priority>${p.priority}</priority>\n  </url>`,
   ).join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
 }
+
+const allowedHosts = process.env.VITE_ALLOWED_HOSTS
+  ? process.env.VITE_ALLOWED_HOSTS.split(",").map((h) => h.trim()).filter(Boolean)
+  : ["localhost", "127.0.0.1"];
+
+const devSecurityHeaders = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+};
 
 function robotsPlugin(): Plugin {
   return {
@@ -134,7 +162,8 @@ export default defineConfig({
   server: {
     port,
     host: "0.0.0.0",
-    allowedHosts: true,
+    allowedHosts,
+    headers: devSecurityHeaders,
     fs: {
       strict: true,
       deny: ["**/.*"],
@@ -149,7 +178,8 @@ export default defineConfig({
   preview: {
     port,
     host: "0.0.0.0",
-    allowedHosts: true,
+    allowedHosts,
+    headers: devSecurityHeaders,
     proxy: {
       "/api": {
         target: "http://127.0.0.1:8080",

@@ -102,11 +102,16 @@ export function AuthDialog() {
   };
 
   const handleDemoClick = async (type: "researcher" | "educator" | "student") => {
-    await loginAsDemo(type);
-    toast({
-      title: "Signed in with Demo Account",
-      description: `Welcome! You are exploring as a ${type}.`,
-    });
+    setLoginError(null);
+    const result = await loginAsDemo(type);
+    if (result.success) {
+      toast({
+        title: "Signed in with Demo Account",
+        description: `Welcome! You are exploring as a ${type}.`,
+      });
+    } else {
+      setLoginError(result.error || "Demo sign-in is unavailable.");
+    }
   };
 
   return (
@@ -160,6 +165,7 @@ export function AuthDialog() {
                     <Input
                       id="login-email"
                       type="email"
+                      autoComplete="email"
                       placeholder="e.g. researcher@eduequity.org"
                       value={loginEmail}
                       onChange={(e) => setLoginEmail(e.target.value)}
@@ -181,6 +187,7 @@ export function AuthDialog() {
                     <Input
                       id="login-password"
                       type="password"
+                      autoComplete="current-password"
                       placeholder="••••••••"
                       value={loginPassword}
                       onChange={(e) => setLoginPassword(e.target.value)}
@@ -264,6 +271,7 @@ export function AuthDialog() {
                     <User className="w-4 h-4 text-muted-foreground absolute left-3 top-2.5 pointer-events-none" />
                     <Input
                       id="reg-name"
+                      autoComplete="name"
                       placeholder="e.g. Rahul Sharma"
                       value={registerName}
                       onChange={(e) => setRegisterName(e.target.value)}
@@ -282,6 +290,7 @@ export function AuthDialog() {
                     <Input
                       id="reg-email"
                       type="email"
+                      autoComplete="email"
                       placeholder="you@domain.org"
                       value={registerEmail}
                       onChange={(e) => setRegisterEmail(e.target.value)}
@@ -319,7 +328,9 @@ export function AuthDialog() {
                       <Input
                         id="reg-password"
                         type="password"
-                        placeholder="••••••••"
+                        autoComplete="new-password"
+                        minLength={8}
+                        placeholder="8+ chars (letter + #)"
                         value={registerPassword}
                         onChange={(e) => setRegisterPassword(e.target.value)}
                         required
@@ -337,6 +348,7 @@ export function AuthDialog() {
                     <Building className="w-4 h-4 text-muted-foreground absolute left-3 top-2.5 pointer-events-none" />
                     <Input
                       id="reg-org"
+                      autoComplete="organization"
                       placeholder="e.g. Delhi University / NGO Name"
                       value={registerOrg}
                       onChange={(e) => setRegisterOrg(e.target.value)}

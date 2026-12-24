@@ -1,0 +1,5 @@
+OpenAlex Data Retrieval Notification
+Timestamp: 2026-11-23T02:24:00Z
+Notice: OpenAlex scholarly metadata retrieved under the OpenAlex open-access terms (CC0 for work metadata).
+Always verify the license of individual research papers and datasets retrieved for any usage restrictions:
+https://help.openalex.org/

@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
+import crypto from "node:crypto";
 import { SubmitDonationBody, SubmitContactBody } from "@workspace/api-zod";
-import { sanitizeText, sanitizeEmail } from "../lib/sanitize";
+import { sanitizeText, sanitizeSingleLineText, sanitizeEmail } from "../lib/sanitize";
 import {
   queueContactNotification,
   queueDonationNotification,
@@ -9,33 +10,39 @@ import {
 const router: IRouter = Router();
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ALLOWED_CURRENCIES = new Set(["INR", "USD", "EUR", "GBP"]);
 const MAX_TEXT_LENGTH = 100;
+const MAX_SUBJECT_LENGTH = 200;
 const MAX_MESSAGE_LENGTH = 5000;
 const MAX_DONATION_AMOUNT = 10_000_000;
 
 router.post("/donate", async (req, res): Promise<void> => {
   const parsed = SubmitDonationBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Please check your donation form fields and try again." });
     return;
   }
 
-  const name = sanitizeText(parsed.data.name);
+  const name = sanitizeSingleLineText(parsed.data.name);
   const email = sanitizeEmail(parsed.data.email);
   const { amount } = parsed.data;
-  const currency = sanitizeText(parsed.data.currency);
+  const currency = sanitizeSingleLineText(parsed.data.currency).toUpperCase();
   const message = parsed.data.message
     ? sanitizeText(parsed.data.message)
     : undefined;
 
-  // Strict input boundary validations
   if (!name || name.length > MAX_TEXT_LENGTH) {
-    res.status(400).json({ error: "Name must be between 1 and 100 characters." });
+    res.status(400).json({ error: `Name must be between 1 and ${MAX_TEXT_LENGTH} characters.` });
     return;
   }
 
   if (!email || !EMAIL_REGEX.test(email) || email.length > 254) {
     res.status(400).json({ error: "A valid email address is required." });
+    return;
+  }
+
+  if (!ALLOWED_CURRENCIES.has(currency)) {
+    res.status(400).json({ error: "Unsupported currency. Please select INR, USD, EUR, or GBP." });
     return;
   }
 
@@ -68,19 +75,18 @@ router.post("/donate", async (req, res): Promise<void> => {
 router.post("/contact", async (req, res): Promise<void> => {
   const parsed = SubmitContactBody.safeParse(req.body);
   if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
+    res.status(400).json({ error: "Please check your contact form fields and try again." });
     return;
   }
 
-  const name = sanitizeText(parsed.data.name);
+  const name = sanitizeSingleLineText(parsed.data.name);
   const email = sanitizeEmail(parsed.data.email);
-  const subject = sanitizeText(parsed.data.subject);
+  const subject = sanitizeSingleLineText(parsed.data.subject);
   const message = sanitizeText(parsed.data.message);
-  const type = sanitizeText(parsed.data.type);
+  const type = sanitizeSingleLineText(parsed.data.type);
 
-  // Strict input boundary validations
   if (!name || name.length > MAX_TEXT_LENGTH) {
-    res.status(400).json({ error: "Name must be between 1 and 100 characters." });
+    res.status(400).json({ error: `Name must be between 1 and ${MAX_TEXT_LENGTH} characters.` });
     return;
   }
 
@@ -89,8 +95,8 @@ router.post("/contact", async (req, res): Promise<void> => {
     return;
   }
 
-  if (!subject || subject.length > 200) {
-    res.status(400).json({ error: "Subject must be between 1 and 200 characters." });
+  if (!subject || subject.length > MAX_SUBJECT_LENGTH) {
+    res.status(400).json({ error: `Subject must be between 1 and ${MAX_SUBJECT_LENGTH} characters.` });
     return;
   }
 

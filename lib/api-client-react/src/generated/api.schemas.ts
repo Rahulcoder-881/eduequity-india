@@ -123,6 +123,14 @@ export interface Intervention {
   evidenceLevel: InterventionEvidenceLevel;
 }
 
+export interface CaseStudyBrief {
+  summary: string;
+  historicalContext: string;
+  implementationModel: string;
+  challengesFaced: string;
+  systemicLegacy: string;
+}
+
 export interface CaseStudy {
   id: number;
   title: string;
@@ -138,6 +146,8 @@ export interface CaseStudy {
   yearsActive: string;
   fundingSource: string;
   fundingLinks: InstitutionLink[];
+  inDepthBrief?: CaseStudyBrief;
+  isArchival?: boolean;
 }
 
 export type FundingMechanismType =

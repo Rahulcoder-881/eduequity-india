@@ -19,6 +19,7 @@ const PolicyRecommendations = lazy(() => import("@/pages/policy-recommendations"
 const IndiaMap = lazy(() => import("@/pages/india-map"));
 const Institutions = lazy(() => import("@/pages/institutions"));
 const Exams = lazy(() => import("@/pages/exams"));
+const Research = lazy(() => import("@/pages/research"));
 const NotFound = lazy(() => import("@/pages/not-found"));
 
 const queryClient = new QueryClient({
@@ -67,6 +68,7 @@ function Router() {
             <Route path="/colleges" component={Institutions} />
             <Route path="/institutions" component={Institutions} />
             <Route path="/exams" component={Exams} />
+            <Route path="/research" component={Research} />
             <Route component={NotFound} />
           </Switch>
         </Suspense>

@@ -217,18 +217,18 @@ const categories = ["All", "Literacy & Learning", "Girls' Education", "Urban Edu
 // ─── Forms ───────────────────────────────────────────────────────────────────
 
 const donationSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
-  email: z.string().email("Invalid email address"),
-  amount: z.coerce.number().min(1, "Amount must be at least 1"),
-  currency: z.string().min(1, "Please select a currency"),
-  message: z.string().optional(),
+  name: z.string().min(2, "Name must be at least 2 characters").max(100, "Name cannot exceed 100 characters"),
+  email: z.string().email("Invalid email address").max(254, "Email is too long"),
+  amount: z.number().finite().min(1, "Amount must be at least 1").max(10_000_000, "Amount cannot exceed 10,000,000"),
+  currency: z.enum(["INR", "USD", "EUR", "GBP"]),
+  message: z.string().max(5000, "Message cannot exceed 5000 characters").optional(),
 });
 
 const contactSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
-  email: z.string().email("Invalid email address"),
-  subject: z.string().min(5, "Subject must be at least 5 characters"),
-  message: z.string().min(10, "Message must be at least 10 characters"),
+  name: z.string().min(2, "Name must be at least 2 characters").max(100, "Name cannot exceed 100 characters"),
+  email: z.string().email("Invalid email address").max(254, "Email is too long"),
+  subject: z.string().min(5, "Subject must be at least 5 characters").max(200, "Subject cannot exceed 200 characters"),
+  message: z.string().min(10, "Message must be at least 10 characters").max(5000, "Message cannot exceed 5000 characters"),
   type: z.enum(["volunteer", "partner", "researcher", "media", "other"]),
 });
 
@@ -461,7 +461,15 @@ export default function GetInvolved() {
                             render={({ field }) => (
                               <FormItem>
                                 <FormLabel>Pledge Amount</FormLabel>
-                                <FormControl><Input type="number" min="1" {...field} /></FormControl>
+                                <FormControl>
+                                  <Input
+                                    type="number"
+                                    min="1"
+                                    max="10000000"
+                                    {...field}
+                                    onChange={(e) => field.onChange(e.target.value === "" ? 0 : Number(e.target.value))}
+                                  />
+                                </FormControl>
                                 <FormMessage />
                               </FormItem>
                             )}

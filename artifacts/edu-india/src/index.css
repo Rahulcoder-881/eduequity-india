@@ -71,62 +71,63 @@
   --button-outline: rgba(0,0,0, .10);
   --badge-outline: rgba(0,0,0, .05);
   --opaque-button-border-intensity: -8;
-  --elevate-1: rgba(0,0,0, .03);
-  --elevate-2: rgba(0,0,0, .08);
+  --elevate-1: rgba(10, 25, 47, .04);
+  --elevate-2: rgba(10, 25, 47, .08);
 
-  /* Deep indigo-navy primary — richer than before */
-  --background: 42 22% 98%;
-  --foreground: 228 55% 14%;
+  /* Deep institutional navy (#0A192F) & Clean slate wash (#F8FAFC) from Stitch */
+  --background: 210 40% 98%;
+  --foreground: 214 63% 12%;
 
-  --border: 224 18% 88%;
+  --border: 214 32% 91%;
 
   --card: 0 0% 100%;
-  --card-foreground: 228 55% 14%;
-  --card-border: 224 18% 90%;
+  --card-foreground: 214 63% 12%;
+  --card-border: 214 32% 91%;
 
-  --sidebar: 228 52% 12%;
-  --sidebar-foreground: 42 22% 98%;
-  --sidebar-border: 228 52% 18%;
-  --sidebar-primary: 32 94% 50%;
+  --sidebar: 216 65% 12%;
+  --sidebar-foreground: 0 0% 100%;
+  --sidebar-border: 216 65% 18%;
+  --sidebar-primary: 22 90% 48%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-accent: 228 52% 20%;
-  --sidebar-accent-foreground: 42 22% 98%;
-  --sidebar-ring: 32 94% 50%;
+  --sidebar-accent: 216 55% 20%;
+  --sidebar-accent-foreground: 0 0% 100%;
+  --sidebar-ring: 22 90% 48%;
 
   --popover: 0 0% 100%;
-  --popover-foreground: 228 55% 14%;
-  --popover-border: 224 18% 88%;
+  --popover-foreground: 214 63% 12%;
+  --popover-border: 214 32% 91%;
 
-  /* Richer indigo-navy */
-  --primary: 228 52% 20%;
+  /* Stitch Primary: Deep institutional navy #0A192F */
+  --primary: 216 65% 12%;
   --primary-foreground: 0 0% 100%;
 
-  /* Golden saffron — India flag inspired */
-  --secondary: 32 94% 50%;
+  /* Stitch Secondary: Rich catalytic saffron / deep amber #EA580C */
+  --secondary: 22 90% 48%;
   --secondary-foreground: 0 0% 100%;
 
-  /* Warmer muted */
-  --muted: 38 18% 92%;
-  --muted-foreground: 228 22% 42%;
+  /* Stitch Surface Container Low: #EFF4FF */
+  --muted: 221 100% 97%;
+  --muted-foreground: 220 7% 32%;
 
-  /* Forest teal-green */
-  --accent: 162 52% 34%;
+  /* Stitch Tertiary: Precision emerald green #10B981 */
+  --accent: 158 84% 39%;
   --accent-foreground: 0 0% 100%;
 
-  --destructive: 2 78% 48%;
+  /* Stitch Alert: Crisp coral red #BA1A1A */
+  --destructive: 0 75% 42%;
   --destructive-foreground: 0 0% 100%;
 
-  --input: 224 18% 86%;
-  --ring: 228 52% 20%;
+  --input: 214 32% 86%;
+  --ring: 216 65% 12%;
 
-  --chart-1: 32 94% 50%;
-  --chart-2: 228 52% 42%;
-  --chart-3: 162 52% 38%;
-  --chart-4: 15 78% 52%;
+  --chart-1: 22 90% 48%;
+  --chart-2: 216 65% 22%;
+  --chart-3: 158 84% 39%;
+  --chart-4: 0 75% 52%;
   --chart-5: 272 55% 52%;
 
-  --app-font-sans: 'Inter', 'system-ui', sans-serif;
-  --app-font-serif: 'Georgia', 'Times New Roman', serif;
+  --app-font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --app-font-serif: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   --app-font-mono: 'Menlo', 'Consolas', monospace;
   --radius: .5rem;
 
@@ -234,7 +235,16 @@
   }
 
   h1, h2, h3, h4 {
-    letter-spacing: -0.01em;
+    font-family: var(--app-font-serif);
+    letter-spacing: -0.02em;
+  }
+
+  .font-serif {
+    font-family: var(--app-font-serif);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
 }
 

@@ -1,12 +1,14 @@
+import { useState } from "react";
 import { useGetStatsSummary } from "@workspace/api-client-react";
 import { AnimatedCounter } from "@/components/ui/animated-counter";
 import { motion } from "framer-motion";
 import { Link } from "wouter";
 import { Button } from "@/components/ui/button";
 import {
-  ArrowRight, BookOpen, Users, TrendingUp, ShieldCheck, ExternalLink,
+  ArrowRight, BookOpen, Users, TrendingUp, TrendingDown, ShieldCheck, ExternalLink,
   School, GraduationCap, Search, BarChart3, Laptop, Landmark,
-  FileText, Heart, Globe, Calendar, ChevronRight,
+  FileText, Heart, Globe, Calendar, ChevronRight, Wifi, Utensils,
+  AlertTriangle, Bus, CheckCircle2,
 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +25,7 @@ const govPortals = [
     icon: <BarChart3 className="w-5 h-5" />,
     name: "School Report Cards",
     desc: "NCERT's state-wise report cards with infrastructure and quality data",
-    url: "http://schoolreportcards.in",
+    url: "https://schoolreportcards.in",
     color: "text-secondary bg-secondary/10",
   },
   {
@@ -97,7 +99,7 @@ const latestReports = [
     publisher: "World Bank Group",
     summary: "India has achieved near-universal primary enrollment but faces a 'learning crisis' — 57% of Grade 8 students cannot perform basic division. Recommends accelerated investment in teacher training.",
     tag: "International Assessment",
-    tagColor: "bg-violet-100 text-violet-700",
+    tagColor: "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
     url: "https://www.worldbank.org/en/country/india/overview",
     highlight: "57% Grade 8 numeracy gap",
   },
@@ -108,7 +110,7 @@ const latestReports = [
     publisher: "Ministry of Health & Family Welfare",
     summary: "School attendance for girls aged 6–17 rose to 79.3% from 70.3% in NFHS-4. SC/ST dropout rates remain highest. Rural–urban education gap narrowed but persists across all levels.",
     tag: "Equity & Gender",
-    tagColor: "bg-rose-100 text-rose-700",
+    tagColor: "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300",
     url: "https://www.mohfw.gov.in/",
     highlight: "79.3% girls' attendance",
   },
@@ -119,7 +121,7 @@ const latestReports = [
     publisher: "Ministry of Education / Ministry of Finance",
     summary: "The Ministry of Education allocation reached ₹1,39,289.48 crore for 2026–27, an 8.27% increase over the previous budget estimate. The package also proposes five university townships and one girls' hostel in every district.",
     tag: "Funding & Budget",
-    tagColor: "bg-amber-100 text-amber-700",
+    tagColor: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
     url: "https://www.indiabudget.gov.in",
     highlight: "₹1,39,289 crore education allocation",
   },
@@ -179,168 +181,687 @@ const fadeUp = {
 
 export default function Home() {
   const { data: stats, isLoading } = useGetStatsSummary();
+  const [activeCohortFilter, setActiveCohortFilter] = useState<"all" | "developing" | "tribal" | "priority">("all");
+
+  const cohortData = {
+    all: {
+      st: { rate: "21.4%", gap: "+6.8%", progress: 71.3 },
+      sc: { rate: "18.9%", gap: "+4.3%", progress: 63.0 },
+      rural: { rate: "16.2%", gap: "+1.6%", progress: 54.0 },
+      girls: { rate: "15.8%", gap: "+1.2%", progress: 52.6 },
+      egi: "1.47",
+      trend: "-0.18 Points (Closing)",
+    },
+    developing: {
+      st: { rate: "24.2%", gap: "+9.6%", progress: 80.6 },
+      sc: { rate: "21.1%", gap: "+6.5%", progress: 70.3 },
+      rural: { rate: "18.8%", gap: "+4.2%", progress: 62.7 },
+      girls: { rate: "19.4%", gap: "+4.8%", progress: 64.6 },
+      egi: "1.62",
+      trend: "-0.11 Points (Closing)",
+    },
+    tribal: {
+      st: { rate: "26.8%", gap: "+12.2%", progress: 89.3 },
+      sc: { rate: "20.4%", gap: "+5.8%", progress: 68.0 },
+      rural: { rate: "19.5%", gap: "+4.9%", progress: 65.0 },
+      girls: { rate: "22.3%", gap: "+7.7%", progress: 74.3 },
+      egi: "1.74",
+      trend: "-0.09 Points (Closing)",
+    },
+    priority: {
+      st: { rate: "23.5%", gap: "+8.9%", progress: 78.3 },
+      sc: { rate: "22.0%", gap: "+7.4%", progress: 73.3 },
+      rural: { rate: "18.2%", gap: "+3.6%", progress: 60.7 },
+      girls: { rate: "18.9%", gap: "+4.3%", progress: 63.0 },
+      egi: "1.58",
+      trend: "-0.14 Points (Closing)",
+    },
+  };
+
+  const currentCohort = cohortData[activeCohortFilter];
 
   return (
     <div className="flex flex-col min-h-screen">
-      {/* ── Hero ─────────────────────────────────────────────── */}
-      <section className="relative bg-primary text-primary-foreground overflow-hidden py-24 md:py-32 lg:py-44">
-        {/* layered background */}
-        <div className="absolute inset-0 z-0">
-          <div
-            className="absolute inset-0 opacity-10 bg-cover bg-center"
-            style={{ backgroundImage: "url('https://images.unsplash.com/photo-1503676260728-1c00da094a0b?q=80&w=2022&auto=format&fit=crop')" }}
-          />
-          {/* gradient overlay */}
-          <div className="absolute inset-0 bg-gradient-to-b from-primary/30 via-primary/60 to-primary" />
-          {/* subtle grid texture */}
-          <div className="absolute inset-0 opacity-5"
-            style={{ backgroundImage: "radial-gradient(circle, white 1px, transparent 1px)", backgroundSize: "32px 32px" }} />
+      {/* ── STITCH HERO SECTION ────────────────────────────────── */}
+      <section className="relative w-full overflow-hidden bg-primary text-primary-foreground">
+        {/* Subtle geometric Indian floral / chakra watermark pattern from Stitch */}
+        <div className="absolute inset-0 pointer-events-none opacity-10 flex items-center justify-end -mr-24 -mt-24 select-none">
+          <svg className="w-[720px] h-[720px] text-primary-foreground" fill="none" stroke="currentColor" viewBox="0 0 400 400">
+            <circle cx="200" cy="200" r="180" strokeDasharray="4 6" strokeWidth="1.5" />
+            <circle cx="200" cy="200" r="140" strokeWidth="1" />
+            <circle cx="200" cy="200" r="100" strokeDasharray="2 4" strokeWidth="1.5" />
+            <circle cx="200" cy="200" r="60" strokeWidth="1" />
+            <g strokeWidth="1">
+              <line x1="20" x2="380" y1="200" y2="200" />
+              <line x1="200" x2="200" y1="20" y2="380" />
+              <line x1="72.7" x2="327.3" y1="72.7" y2="327.3" />
+              <line x1="72.7" x2="327.3" y1="327.3" y2="72.7" />
+              <line x1="34" x2="366" y1="130" y2="270" />
+              <line x1="34" x2="366" y1="270" y2="130" />
+              <line x1="130" x2="270" y1="34" y2="366" />
+              <line x1="270" x2="130" y1="34" y2="366" />
+            </g>
+            <path d="M 200,60 C 230,120 230,120 200,140 C 170,120 170,120 200,60 Z" fill="currentColor" fillOpacity="0.2" />
+            <path d="M 200,340 C 230,280 230,280 200,260 C 170,280 170,280 200,340 Z" fill="currentColor" fillOpacity="0.2" />
+            <path d="M 60,200 C 120,230 120,230 140,200 C 120,170 120,170 60,200 Z" fill="currentColor" fillOpacity="0.2" />
+            <path d="M 340,200 C 280,230 280,230 260,200 C 280,170 280,170 340,200 Z" fill="currentColor" fillOpacity="0.2" />
+          </svg>
         </div>
 
-        <div className="container mx-auto px-4 relative z-10 flex flex-col items-center text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }}
-            className="max-w-4xl"
-          >
-            <motion.span
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.2, duration: 0.5 }}
-              className="inline-flex items-center gap-2 py-1.5 px-4 rounded-full bg-secondary/20 text-secondary font-medium text-sm mb-8 border border-secondary/30"
-            >
-              <span className="w-2 h-2 rounded-full bg-secondary animate-pulse-ring" />
-              Updated with ASER 2024 &amp; UDISE+ 2024-25 and Budget 2026-27 data
-            </motion.span>
-
-            <h1 className="text-4xl md:text-6xl lg:text-7xl font-serif font-bold tracking-tight mb-8 leading-[1.1]">
-              Every child's right to{" "}
-              <span className="relative inline-block">
-                <span className="text-secondary">learn</span>
-                <motion.span
-                  initial={{ scaleX: 0 }}
-                  animate={{ scaleX: 1 }}
-                  transition={{ delay: 0.8, duration: 0.6 }}
-                  className="absolute -bottom-1 left-0 right-0 h-0.5 bg-secondary/60 origin-left"
-                />
-              </span>{" "}
-              is India's path to{" "}
-              <span className="text-accent">progress</span>.
-            </h1>
-
-            <p className="text-lg md:text-xl text-primary-foreground/80 mb-10 max-w-2xl mx-auto leading-relaxed">
-              Evidence-based research on the barriers facing 13.2 million out-of-school children, with actionable interventions to bridge the educational divide.
-            </p>
-
-            <motion.div
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.5, duration: 0.5 }}
-              className="flex flex-col sm:flex-row items-center justify-center gap-4"
-            >
-              <Link href="/overview">
-                <Button size="lg" className="bg-secondary text-secondary-foreground hover:bg-secondary/90 text-base h-12 px-8 w-full sm:w-auto font-semibold shadow-lg">
-                  Explore the Data
-                  <ArrowRight className="w-4 h-4 ml-2" />
-                </Button>
-              </Link>
-              <Link href="/get-involved">
-                <Button size="lg" variant="outline" className="border-primary-foreground/20 hover:bg-primary-foreground/10 text-primary-foreground text-base h-12 px-8 w-full sm:w-auto bg-transparent">
-                  Donate to NGOs
-                  <Heart className="w-4 h-4 ml-2" />
-                </Button>
-              </Link>
-            </motion.div>
-          </motion.div>
-
-          {/* Quick stat ticker */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.9, duration: 0.5 }}
-            className="mt-16 flex flex-wrap justify-center gap-8 text-sm"
-          >
-            {[
-              { n: "13.2M", label: "out-of-school children" },
-              { n: "0.3%", label: "primary dropout rate" },
-              { n: "63.5%", label: "schools with internet" },
-              { n: "2.9%", label: "GDP on education (target 6%)" },
-            ].map((s) => (
-              <div key={s.label} className="flex items-center gap-2 text-primary-foreground/70">
-                <span className="font-bold text-secondary text-base">{s.n}</span>
-                <span>{s.label}</span>
+        {/* Hero Content Container */}
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24 z-10">
+          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-10">
+            <div className="flex-1 max-w-3xl">
+              {/* Eyebrow Pill */}
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-secondary text-secondary-foreground shadow-sm mb-4">
+                <span className="w-2 h-2 rounded-full bg-white animate-ping" />
+                <span className="font-mono text-xs tracking-wider uppercase font-semibold">
+                  National Initiative for Educational Equity &amp; Inclusion
+                </span>
               </div>
-            ))}
-          </motion.div>
-        </div>
-      </section>
 
-      {/* ── Key Stats ────────────────────────────────────────── */}
-      <section className="py-16 md:py-24 bg-background">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-14">
-            <span className="text-xs font-bold uppercase tracking-widest text-secondary mb-2 block">Live Data</span>
-            <h2 className="text-3xl font-serif font-bold text-foreground mb-3">The Current Landscape</h2>
-            <p className="text-muted-foreground max-w-2xl mx-auto text-sm">
-                Key figures from <strong>UDISE+ 2024-25</strong>, <strong>ASER 2024</strong>, and the <strong>Union Budget 2026-27</strong>.
-            </p>
-          </div>
+              {/* Main Hero Heading in Plus Jakarta Sans */}
+              <h1 className="font-serif text-3xl sm:text-5xl lg:text-6xl text-primary-foreground tracking-tight font-bold mb-4 leading-[1.15]">
+                Every child’s right to{" "}
+                <span className="text-secondary underline decoration-secondary/50">learn</span>{" "}
+                is India’s path to{" "}
+                <span className="text-emerald-400">progress</span>.
+              </h1>
 
-          {isLoading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {[1, 2, 3, 4].map(i => (
-                <div key={i} className="p-6 rounded-2xl border border-border bg-card">
-                  <Skeleton className="h-12 w-24 mb-4" />
-                  <Skeleton className="h-4 w-full" />
+              {/* Subtitle */}
+              <p className="text-base sm:text-lg text-primary-foreground/80 max-w-2xl mb-8 leading-relaxed">
+                Easy information on school facilities, student dropout rates, and government support for every community across India.
+              </p>
+
+              {/* Quick Action Buttons */}
+              <div className="flex flex-wrap items-center gap-3">
+                <Link href="/overview">
+                  <Button className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-secondary text-secondary-foreground hover:bg-secondary/90 font-semibold shadow-md cursor-pointer h-11 text-sm">
+                    <FileText className="w-4 h-4" />
+                    <span>Explore National Data</span>
+                  </Button>
+                </Link>
+
+                <Link href="/state-map">
+                  <Button variant="outline" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-white/10 hover:bg-white/20 text-white border-white/20 font-semibold shadow-sm cursor-pointer h-11 text-sm">
+                    <ArrowRight className="w-4 h-4 text-secondary" />
+                    <span>Compare States &amp; Regions</span>
+                  </Button>
+                </Link>
+
+                <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-white/10 text-white font-mono text-xs backdrop-blur-md border border-white/10">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="text-white/70">Source:</span>
+                  <span className="font-semibold text-white">All India | UDISE+ &amp; AISHE 2024-25</span>
                 </div>
-              ))}
+              </div>
             </div>
-          ) : stats ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {[
-                { value: stats.outOfSchoolChildren, suffix: "", color: "text-destructive", label: "Out-of-School Children", note: "Aged 6–18, India (ASER 2024)", trend: "-11.4% vs 2022" },
-                { value: stats.dropoutRateElementary, suffix: "%", color: "text-primary", label: "Primary Dropout Rate", note: "All categories (UDISE+ 2024-25)", trend: "Down from 0.8% in 2023-24" },
-                { value: stats.schoolsWithInternet, suffix: "%", color: "text-accent", label: "Schools with Internet", note: "All schools (UDISE+ 2024-25)", trend: "Up from 53.9% in 2023-24" },
-                { value: stats.gdpSpendOnEducation, suffix: "%", color: "text-secondary", label: "GDP on Education", note: "Latest comparable public-spending estimate vs NEP target", trend: "Target: 6% by 2030" },
-              ].map((s, i) => (
-                <motion.div
-                  key={i}
-                  custom={i}
-                  initial="hidden"
-                  whileInView="show"
-                  viewport={{ once: true, margin: "-60px" }}
-                  variants={fadeUp}
-                  className="p-6 rounded-2xl border border-border bg-card shadow-sm card-lift"
-                >
-                  <div className={`text-4xl md:text-5xl font-bold mb-2 ${s.color}`}>
-                    <AnimatedCounter value={s.value} suffix={s.suffix} />
-                  </div>
-                  <p className="text-sm font-semibold text-foreground">{s.label}</p>
-                  <p className="text-xs text-muted-foreground mt-1.5 mb-3">{s.note}</p>
-                  <div className="text-xs font-medium text-accent bg-accent/8 px-2 py-1 rounded-md inline-block">
-                    {s.trend}
-                  </div>
-                </motion.div>
-              ))}
+
+            {/* Quick Summary Ribbon Emblem Badge */}
+            <div className="hidden xl:flex flex-col items-center justify-center p-6 rounded-2xl bg-white/10 backdrop-blur-md border border-white/15 shadow-xl text-center max-w-xs w-full">
+              <div className="w-14 h-14 rounded-full bg-secondary flex items-center justify-center mb-3 text-secondary-foreground shadow-md">
+                <School className="w-7 h-7" />
+              </div>
+              <span className="font-serif text-lg font-bold text-white">UDISE+ 2024</span>
+              <span className="text-xs text-white/80 mt-1 leading-snug">
+                Records for 14.8 Lakh Schools &amp; 26.5 Crore Students
+              </span>
+              <div className="mt-4 w-full py-2 px-3 rounded-lg bg-white/15 flex items-center justify-between text-white text-xs">
+                <span className="text-white/80">NEP 2020 Target</span>
+                <span className="font-bold text-secondary">100% GER by 2030</span>
+              </div>
             </div>
-          ) : null}
+          </div>
         </div>
       </section>
 
-      {/* ── Latest Reports ───────────────────────────────────── */}
-      <section className="py-16 md:py-20 bg-muted/20 border-y border-border">
-        <div className="container mx-auto px-4">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+      {/* ── STITCH KEY SCHOOL FACTS (4-Column Grid) ─────────────── */}
+      <section className="py-12 md:py-16 bg-background">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
-              <span className="text-xs font-bold uppercase tracking-widest text-secondary mb-2 block">Research & Reports</span>
-              <h2 className="text-3xl font-serif font-bold text-foreground">Latest Publications</h2>
-              <p className="text-muted-foreground mt-2 max-w-xl text-sm">
-                Key reports from ASER, UDISE+, World Bank, and the Ministry of Education — updated through 2026–27 where official data is available.
+              <h2 className="font-serif text-2xl md:text-3xl font-bold text-foreground">
+                Key School Facts Across India
+              </h2>
+              <p className="text-sm text-muted-foreground mt-0.5">
+                Official verified numbers from the Ministry of Education &amp; UDISE+ 2024-25
               </p>
             </div>
-            <Link href="/overview" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline underline-offset-2 shrink-0">
-              See full overview <ChevronRight className="w-4 h-4" />
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground bg-muted px-3 py-1 rounded-full font-mono self-start sm:self-auto border border-border">
+              <span className="w-1.5 h-1.5 rounded-full bg-secondary" /> Updated Q3 FY 2024-25
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            {/* Card 1: Primary GER */}
+            <div className="flex flex-col justify-between p-5 rounded-xl bg-card border border-border shadow-xs hover:shadow-md transition-shadow">
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
+                    Primary School Enrollment (Classes 1–5)
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 text-xs font-bold font-mono">
+                    <TrendingUp className="w-3 h-3" /> +1.8% YoY
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2 mb-2">
+                  <span className="font-serif text-4xl font-bold text-foreground tracking-tight tabular-nums">
+                    92.4%
+                  </span>
+                  <span className="text-xs text-muted-foreground">overall</span>
+                </div>
+                <div className="w-full bg-muted rounded-full h-2 mb-2 overflow-hidden">
+                  <div className="bg-secondary h-2 rounded-full transition-all duration-700" style={{ width: "92.4%" }} />
+                </div>
+              </div>
+              <div className="pt-2 text-muted-foreground text-xs border-t border-border/50">
+                <span className="font-semibold text-foreground">Gender Parity Index: 1.02</span>
+                <p className="text-muted-foreground mt-0.5 text-[11px]">
+                  Percentage of eligible children enrolled in primary education
+                </p>
+              </div>
+            </div>
+
+            {/* Card 2: Secondary Dropout Rate */}
+            <div className="flex flex-col justify-between p-5 rounded-xl bg-card border border-border shadow-xs hover:shadow-md transition-shadow">
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
+                    High School Dropout Rate (Classes 9–10)
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300 text-xs font-bold font-mono">
+                    <TrendingDown className="w-3 h-3" /> -2.1% YoY
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2 mb-2">
+                  <span className="font-serif text-4xl font-bold text-secondary tracking-tight tabular-nums">
+                    14.6%
+                  </span>
+                  <span className="text-xs text-muted-foreground">Classes 9-10</span>
+                </div>
+                <div className="w-full bg-muted rounded-full h-2 mb-2 overflow-hidden">
+                  <div className="bg-secondary h-2 rounded-full transition-all duration-700" style={{ width: "14.6%" }} />
+                </div>
+              </div>
+              <div className="pt-2 text-muted-foreground text-xs border-t border-border/50">
+                <span className="font-semibold text-destructive">Key Challenge:</span>
+                <p className="text-muted-foreground mt-0.5 text-[11px]">
+                  The largest dropout spike occurs during transition from Class 8 to Class 9.
+                </p>
+              </div>
+            </div>
+
+            {/* Card 3: Schools with Internet */}
+            <div className="flex flex-col justify-between p-5 rounded-xl bg-card border border-border shadow-xs hover:shadow-md transition-shadow">
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
+                    Schools with Internet &amp; Computers
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-bold font-mono">
+                    <Wifi className="w-3 h-3" /> +8.4% YoY
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2 mb-2">
+                  <span className="font-serif text-4xl font-bold text-foreground tracking-tight tabular-nums">
+                    63.5%
+                  </span>
+                  <span className="text-xs text-muted-foreground">working labs</span>
+                </div>
+                <div className="w-full bg-muted rounded-full h-2 mb-2 overflow-hidden">
+                  <div className="bg-primary h-2 rounded-full transition-all duration-700" style={{ width: "63.5%" }} />
+                </div>
+              </div>
+              <div className="pt-2 text-muted-foreground text-xs border-t border-border/50">
+                <div className="flex justify-between font-semibold text-foreground text-[11px]">
+                  <span>Rural: 49.2%</span>
+                  <span>Urban: 88.6%</span>
+                </div>
+                <p className="text-muted-foreground mt-0.5 text-[11px]">
+                  39.4% rural–urban digital equity gap persists
+                </p>
+              </div>
+            </div>
+
+            {/* Card 4: Free School Meals */}
+            <div className="flex flex-col justify-between p-5 rounded-xl bg-card border border-border shadow-xs hover:shadow-md transition-shadow">
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-bold">
+                    Free School Meals (PM POSHAN)
+                  </span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300 text-xs font-bold font-mono">
+                    <Utensils className="w-3 h-3" /> +3.2%
+                  </span>
+                </div>
+                <div className="flex items-baseline gap-2 mb-2">
+                  <span className="font-serif text-4xl font-bold text-foreground tracking-tight tabular-nums">
+                    84.1%
+                  </span>
+                  <span className="text-xs text-muted-foreground">coverage</span>
+                </div>
+                <div className="w-full bg-muted rounded-full h-2 mb-2 overflow-hidden">
+                  <div className="bg-secondary h-2 rounded-full transition-all duration-700" style={{ width: "84.1%" }} />
+                </div>
+              </div>
+              <div className="pt-2 text-muted-foreground text-xs border-t border-border/50">
+                <span className="font-semibold text-foreground">11.8 Crore Students Fed Daily</span>
+                <p className="text-muted-foreground mt-0.5 text-[11px]">
+                  Enabled across 11.20 Lakh government &amp; aided schools
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── STITCH DEMOGRAPHIC DROPOUT DISPARITY BREAKDOWN ──────── */}
+      <section className="py-12 md:py-16 bg-muted/30 border-y border-border">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary/10 text-primary font-mono text-xs mb-2 font-semibold">
+                <BarChart3 className="w-3.5 h-3.5 text-secondary" />
+                <span>UDISE+ &amp; ASER Integrated Longitudinal Matrix</span>
+              </div>
+              <h2 className="font-serif text-2xl md:text-3xl font-bold text-foreground tracking-tight">
+                School Dropout Rates by Student Group
+              </h2>
+              <p className="text-sm text-muted-foreground max-w-2xl mt-1">
+                Comparing secondary dropout rates in Classes 9–10 across vulnerable cohorts to prioritize intervention delivery.
+              </p>
+            </div>
+
+            {/* Filter Tabs */}
+            <div className="flex items-center gap-1 p-1 bg-background rounded-xl border border-border overflow-x-auto self-start lg:self-center">
+              <button
+                type="button"
+                onClick={() => setActiveCohortFilter("all")}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                  activeCohortFilter === "all"
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                All India
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveCohortFilter("developing")}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                  activeCohortFilter === "developing"
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Developing Districts
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveCohortFilter("tribal")}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                  activeCohortFilter === "tribal"
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Tribal Areas
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveCohortFilter("priority")}
+                className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                  activeCohortFilter === "priority"
+                    ? "bg-primary text-primary-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Priority Districts
+              </button>
+            </div>
+          </div>
+
+          {/* Comparative Layout Grid: Left Breakdown Bars, Right Insight Card */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Breakdown Chart Area (8 cols) */}
+            <div className="lg:col-span-8 space-y-4">
+              <div className="flex items-center justify-between p-3 rounded-lg bg-card border border-border text-xs text-muted-foreground">
+                <div className="flex items-center gap-2">
+                  <span className="w-3 h-0.5 bg-primary" />
+                  <span>National Secondary Baseline: <strong className="text-foreground">14.6%</strong></span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-secondary" />
+                  <span>High Criticality Threshold: &gt;18.0%</span>
+                </div>
+              </div>
+
+              {/* Row 1: ST */}
+              <div className="p-4 rounded-xl bg-card border border-border shadow-xs hover:border-primary/40 transition">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-sm text-foreground">Tribal Communities (ST)</span>
+                    <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300 text-[10px] font-bold font-mono">
+                      Highest Disparity
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-serif text-lg font-bold text-secondary tabular-nums">
+                      {currentCohort.st.rate}
+                    </span>
+                    <span className="text-xs text-destructive font-semibold font-mono">
+                      ({currentCohort.st.gap} vs Nat'l Avg)
+                    </span>
+                  </div>
+                </div>
+                <div className="relative w-full bg-muted rounded-full h-3 overflow-hidden mb-2">
+                  <div className="absolute top-0 bottom-0 left-[48.6%] w-0.5 bg-primary z-10" title="National Average 14.6%" />
+                  <div
+                    className="bg-secondary h-full rounded-full transition-all duration-500"
+                    style={{ width: `${currentCohort.st.progress}%` }}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 text-secondary shrink-0" />
+                  <span><strong>Main Drivers:</strong> Language barriers, seasonal agrarian migration, and high school distance (&gt;5km).</span>
+                </p>
+              </div>
+
+              {/* Row 2: SC */}
+              <div className="p-4 rounded-xl bg-card border border-border shadow-xs hover:border-primary/40 transition">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-sm text-foreground">Scheduled Castes (SC)</span>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300 text-[10px] font-bold font-mono">
+                      Priority Focus
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-serif text-lg font-bold text-secondary tabular-nums">
+                      {currentCohort.sc.rate}
+                    </span>
+                    <span className="text-xs text-destructive font-semibold font-mono">
+                      ({currentCohort.sc.gap} vs Nat'l Avg)
+                    </span>
+                  </div>
+                </div>
+                <div className="relative w-full bg-muted rounded-full h-3 overflow-hidden mb-2">
+                  <div className="absolute top-0 bottom-0 left-[48.6%] w-0.5 bg-primary z-10" />
+                  <div
+                    className="bg-secondary/80 h-full rounded-full transition-all duration-500"
+                    style={{ width: `${currentCohort.sc.progress}%` }}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 text-secondary shrink-0" />
+                  <span><strong>Main Drivers:</strong> Economic pressure to contribute to household income and secondary fee burdens.</span>
+                </p>
+              </div>
+
+              {/* Row 3: Rural Habitats */}
+              <div className="p-4 rounded-xl bg-card border border-border shadow-xs hover:border-primary/40 transition">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-sm text-foreground">Rural Habitats &amp; Villages</span>
+                    <span className="px-2 py-0.5 rounded-full bg-muted text-muted-foreground text-[10px] font-semibold">
+                      Widespread
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-serif text-lg font-bold text-foreground tabular-nums">
+                      {currentCohort.rural.rate}
+                    </span>
+                    <span className="text-xs text-muted-foreground font-semibold font-mono">
+                      ({currentCohort.rural.gap} vs Nat'l Avg)
+                    </span>
+                  </div>
+                </div>
+                <div className="relative w-full bg-muted rounded-full h-3 overflow-hidden mb-2">
+                  <div className="absolute top-0 bottom-0 left-[48.6%] w-0.5 bg-primary z-10" />
+                  <div
+                    className="bg-primary/70 h-full rounded-full transition-all duration-500"
+                    style={{ width: `${currentCohort.rural.progress}%` }}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                  <Bus className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                  <span><strong>Main Drivers:</strong> Lack of regular public transit routes and seasonal harvesting commitments.</span>
+                </p>
+              </div>
+
+              {/* Row 4: Girls */}
+              <div className="p-4 rounded-xl bg-card border border-border shadow-xs hover:border-primary/40 transition">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-sm text-foreground">Adolescent Girls (Classes 9–10)</span>
+                    <span className="px-2 py-0.5 rounded-full bg-secondary/15 text-secondary text-[10px] font-bold font-mono">
+                      Rural Spike: 23.1%
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-serif text-lg font-bold text-foreground tabular-nums">
+                      {currentCohort.girls.rate}
+                    </span>
+                    <span className="text-xs text-muted-foreground font-semibold font-mono">
+                      ({currentCohort.girls.gap} vs Nat'l Avg)
+                    </span>
+                  </div>
+                </div>
+                <div className="relative w-full bg-muted rounded-full h-3 overflow-hidden mb-2">
+                  <div className="absolute top-0 bottom-0 left-[48.6%] w-0.5 bg-primary z-10" />
+                  <div
+                    className="bg-secondary h-full rounded-full transition-all duration-500"
+                    style={{ width: `${currentCohort.girls.progress}%` }}
+                  />
+                </div>
+                <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-secondary shrink-0" />
+                  <span><strong>Main Drivers:</strong> Deficits in separate sanitized toilet facilities, travel safety, and domestic caretaking duties.</span>
+                </p>
+              </div>
+            </div>
+
+            {/* Analytical Insight Callout Box (4 cols) */}
+            <div className="lg:col-span-4 flex flex-col justify-between p-6 rounded-2xl bg-card border border-border shadow-sm h-full">
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <span className="text-[11px] uppercase font-bold tracking-wider text-muted-foreground">
+                    Analytical Metric
+                  </span>
+                  <Badge variant="outline" className="text-[10px] font-bold font-mono">
+                    NITI Aayog
+                  </Badge>
+                </div>
+                <h3 className="font-serif text-xl font-bold text-foreground mb-1">
+                  Opportunity Gap Index
+                </h3>
+                <div className="flex items-baseline gap-2 mb-4">
+                  <span className="font-serif text-5xl font-bold text-primary tracking-tight tabular-nums">
+                    {currentCohort.egi}
+                  </span>
+                  <span className="text-xs text-muted-foreground">ST/SC to General Ratio</span>
+                </div>
+                <div className="w-full bg-muted p-3 rounded-lg mb-4 border border-border">
+                  <div className="flex justify-between text-xs text-muted-foreground mb-1">
+                    <span>3-Year Longitudinal Trend</span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                      {currentCohort.trend}
+                    </span>
+                  </div>
+                  <svg className="w-full h-10 text-secondary" fill="none" viewBox="0 0 200 40">
+                    <path d="M 0 32 Q 50 28, 100 22 T 200 10" stroke="currentColor" strokeLinecap="round" strokeWidth="2.5" />
+                    <circle className="fill-secondary" cx="200" cy="10" r="3.5" />
+                    <circle className="fill-primary" cx="100" cy="22" r="2.5" />
+                    <circle className="fill-muted-foreground" cx="0" cy="32" r="2.5" />
+                  </svg>
+                </div>
+                <div className="space-y-2 text-xs text-muted-foreground leading-relaxed">
+                  <p>
+                    <strong className="text-foreground">Policy finding:</strong> Targeted scholarship disbursement, bicycle provision, and Kasturba Gandhi Balika Vidyalayas (KGBV) have enabled a <strong className="text-foreground">4.2%</strong> net retention gain among adolescent girls.
+                  </p>
+                </div>
+              </div>
+              <div className="pt-6 mt-4 border-t border-border">
+                <Link href="/barriers">
+                  <Button className="w-full py-2.5 rounded-lg bg-primary text-primary-foreground font-semibold hover:bg-primary/90 transition shadow-xs flex items-center justify-center gap-1.5 cursor-pointer text-xs">
+                    <span>Explore Root Equity Barriers</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── STITCH DIAGNOSTIC MATRIX: CHALLENGES & INTERVENTIONS ── */}
+      <section className="py-12 md:py-16 bg-background">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <div className="flex items-center gap-2 mb-1">
+                <span className="w-2 h-2 rounded-full bg-secondary" />
+                <span className="text-xs uppercase font-bold tracking-wider text-secondary">
+                  Diagnostic Matrix
+                </span>
+              </div>
+              <h2 className="font-serif text-2xl md:text-3xl font-bold text-foreground">
+                Challenges Faced by Students &amp; How Government Helps
+              </h2>
+              <p className="text-sm text-muted-foreground">
+                Grassroots equity barriers mapped directly to verified central and state policy schemes
+              </p>
+            </div>
+            <Link href="/interventions" className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline self-start sm:self-auto">
+              View All 10 Interventions <ChevronRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            {/* Barrier Card 1 */}
+            <div className="flex flex-col justify-between p-5 rounded-xl bg-card border border-border shadow-xs hover:shadow-md transition">
+              <div>
+                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary mb-3">
+                  <Bus className="w-5 h-5" />
+                </div>
+                <h3 className="font-serif text-base font-bold text-foreground mb-1">
+                  Distance &amp; Safe Travel
+                </h3>
+                <div className="p-2 rounded bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300 mb-2.5 text-xs font-semibold font-mono">
+                  28% of villages lack high schools within 5 km
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Hazardous or costly daily commutes prevent students from continuing school after Class 8.
+                </p>
+              </div>
+              <div className="mt-4 pt-3 border-t border-border">
+                <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-1">
+                  Verified Intervention
+                </span>
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-secondary shrink-0" />
+                  <span>Free Bicycles &amp; Transport Vouchers</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Barrier Card 2 */}
+            <div className="flex flex-col justify-between p-5 rounded-xl bg-card border border-border shadow-xs hover:shadow-md transition">
+              <div>
+                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary mb-3">
+                  <Wifi className="w-5 h-5" />
+                </div>
+                <h3 className="font-serif text-base font-bold text-foreground mb-1">
+                  Computers &amp; Internet
+                </h3>
+                <div className="p-2 rounded bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300 mb-2.5 text-xs font-semibold font-mono">
+                  Only 37% of tribal schools have computer labs
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Students lack access to digital textbooks, STEM laboratories, and interactive learning media.
+                </p>
+              </div>
+              <div className="mt-4 pt-3 border-t border-border">
+                <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-1">
+                  Verified Intervention
+                </span>
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-secondary shrink-0" />
+                  <span>PM e-VIDYA &amp; BharatNet Fiber</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Barrier Card 3 */}
+            <div className="flex flex-col justify-between p-5 rounded-xl bg-card border border-border shadow-xs hover:shadow-md transition">
+              <div>
+                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary mb-3">
+                  <GraduationCap className="w-5 h-5" />
+                </div>
+                <h3 className="font-serif text-base font-bold text-foreground mb-1">
+                  Family Financial Hardship
+                </h3>
+                <div className="p-2 rounded bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300 mb-2.5 text-xs font-semibold font-mono">
+                  62% dropouts cite need to support household
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Acute economic distress forces secondary students into unorganized daily-wage labor.
+                </p>
+              </div>
+              <div className="mt-4 pt-3 border-t border-border">
+                <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-1">
+                  Verified Intervention
+                </span>
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-secondary shrink-0" />
+                  <span>Direct Scholarships &amp; Uniform Grants</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Barrier Card 4 */}
+            <div className="flex flex-col justify-between p-5 rounded-xl bg-card border border-border shadow-xs hover:shadow-md transition">
+              <div>
+                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary mb-3">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <h3 className="font-serif text-base font-bold text-foreground mb-1">
+                  Girls' Sanitation &amp; Safety
+                </h3>
+                <div className="p-2 rounded bg-rose-50 text-rose-700 dark:bg-rose-950 dark:text-rose-300 mb-2.5 text-xs font-semibold font-mono">
+                  14.2% schools lack dedicated girls' toilets
+                </div>
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Inadequate sanitation amenities and menstrual hygiene deficits drive female absenteeism.
+                </p>
+              </div>
+              <div className="mt-4 pt-3 border-t border-border">
+                <span className="text-[10px] uppercase font-bold text-muted-foreground block mb-1">
+                  Verified Intervention
+                </span>
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-secondary shrink-0" />
+                  <span>Swachh Vidyalaya &amp; Jal Jeevan Mission</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ── LATEST REPORTS & EVIDENCE ─────────────────────────── */}
+      <section className="py-12 md:py-16 bg-muted/20 border-y border-border">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-widest text-secondary mb-1 block">Research &amp; Reports</span>
+              <h2 className="text-2xl md:text-3xl font-serif font-bold text-foreground">Latest Policy Publications</h2>
+              <p className="text-muted-foreground mt-1 max-w-xl text-sm">
+                Empirical publications from ASER, UDISE+, World Bank, and the Ministry of Education.
+              </p>
+            </div>
+            <Link href="/research" className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline underline-offset-2 shrink-0">
+              Explore open research archive (18 papers) <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
 
@@ -380,18 +901,18 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── Featured NGOs ────────────────────────────────────── */}
-      <section className="py-16 md:py-24 bg-background">
-        <div className="container mx-auto px-4">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+      {/* ── FEATURED CIVIL SOCIETY NGOS ───────────────────────── */}
+      <section className="py-12 md:py-16 bg-background">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
             <div>
-              <span className="text-xs font-bold uppercase tracking-widest text-secondary mb-2 block">Civil Society</span>
-              <h2 className="text-3xl font-serif font-bold text-foreground">Featured NGOs</h2>
-              <p className="text-muted-foreground mt-2 max-w-xl text-sm">
-                Credible, high-impact organizations you can donate to directly. All have published annual reports and audited accounts.
+              <span className="text-xs font-bold uppercase tracking-widest text-secondary mb-1 block">Civil Society</span>
+              <h2 className="text-2xl md:text-3xl font-serif font-bold text-foreground">Featured Education NGOs</h2>
+              <p className="text-muted-foreground mt-1 max-w-xl text-sm">
+                High-impact non-profit organizations delivering interventions at the grassroots level.
               </p>
             </div>
-            <Link href="/get-involved" className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline underline-offset-2 shrink-0">
+            <Link href="/get-involved" className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline underline-offset-2 shrink-0">
               Full NGO directory <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
@@ -441,22 +962,22 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── Government Portals ───────────────────────────────── */}
-      <section className="py-16 md:py-20 bg-muted/20 border-y border-border">
-        <div className="container mx-auto px-4">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+      {/* ── OFFICIAL GOVERNMENT PORTALS ───────────────────────── */}
+      <section className="py-12 md:py-16 bg-muted/20 border-y border-border">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
             <div>
-              <span className="text-xs font-bold uppercase tracking-widest text-secondary mb-2 block">Official Resources</span>
-              <h2 className="text-3xl font-serif font-bold text-foreground">Government School Portals</h2>
-              <p className="text-muted-foreground mt-2 max-w-xl text-sm">
-                Direct links to India's national school infrastructure, scholarship systems, and digital learning platforms — maintained by the Ministry of Education.
+              <span className="text-xs font-bold uppercase tracking-widest text-secondary mb-1 block">Official Resources</span>
+              <h2 className="text-2xl md:text-3xl font-serif font-bold text-foreground">Government Education Portals</h2>
+              <p className="text-muted-foreground mt-1 max-w-xl text-sm">
+                Direct portals for national infrastructure, scholarships, and digital classrooms maintained by the Ministry of Education.
               </p>
             </div>
             <a
               href="https://www.education.gov.in"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline underline-offset-2 shrink-0"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline underline-offset-2 shrink-0"
             >
               Ministry of Education <ExternalLink className="w-3.5 h-3.5" />
             </a>
@@ -492,13 +1013,15 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── Navigate the Research ────────────────────────────── */}
-      <section className="py-16 md:py-24 bg-background">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-12">
-            <span className="text-xs font-bold uppercase tracking-widest text-secondary mb-2 block">Deep Dive</span>
-            <h2 className="text-3xl font-serif font-bold text-foreground mb-3">Explore the Research</h2>
-            <p className="text-muted-foreground max-w-xl mx-auto text-sm">Navigate our analytical framework — from root causes of inequality to evidence-backed solutions and policy roadmaps.</p>
+      {/* ── NAVIGATE THE RESEARCH FRAMEWORK ───────────────────── */}
+      <section className="py-12 md:py-16 bg-background">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-10">
+            <span className="text-xs font-bold uppercase tracking-widest text-secondary mb-1 block">Deep Dive</span>
+            <h2 className="text-2xl md:text-3xl font-serif font-bold text-foreground mb-2">Explore the Research Modules</h2>
+            <p className="text-muted-foreground max-w-xl mx-auto text-sm">
+              Navigate our research framework — from root causes of inequality to evidence-backed solutions and state-level policy scorecards.
+            </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 lg:gap-6">
             {[
@@ -507,7 +1030,7 @@ export default function Home() {
                 icon: <ShieldCheck className="w-6 h-6" />,
                 iconBg: "bg-destructive/10 text-destructive",
                 title: "Identify Barriers",
-                desc: "14 evidence-based barriers spanning economic, social, geographic, infrastructure, and policy dimensions — updated with ASER 2024 & UDISE+ 2024-25 findings.",
+                desc: "14 evidence-based barriers spanning economic, social, geographic, infrastructure, and policy dimensions.",
                 badge: "14 barriers",
               },
               {
@@ -515,7 +1038,7 @@ export default function Home() {
                 icon: <TrendingUp className="w-6 h-6" />,
                 iconBg: "bg-accent/10 text-accent",
                 title: "Evidence-Based Interventions",
-                desc: "Rigorously evaluated models across early childhood, primary, vocational, and digital education with J-PAL impact data.",
+                desc: "Rigorously evaluated models across foundational literacy, vocational skills, and retention programs.",
                 badge: "10 interventions",
               },
               {
@@ -523,7 +1046,7 @@ export default function Home() {
                 icon: <BookOpen className="w-6 h-6" />,
                 iconBg: "bg-primary/10 text-primary",
                 title: "Field Case Studies",
-                desc: "Real-world success stories from across Indian states, detailing implementation models, per-beneficiary costs, and measurable outcomes.",
+                desc: "Grassroots success stories from across Indian states detailing implementation models and per-student costs.",
                 badge: "10 case studies",
               },
               {
@@ -531,7 +1054,7 @@ export default function Home() {
                 icon: <Users className="w-6 h-6" />,
                 iconBg: "bg-secondary/20 text-secondary",
                 title: "Policy Roadmap",
-                desc: "Six key legislative reforms and a 3-year phased implementation plan aligned with SDG-4 and NEP 2020 targets.",
+                desc: "Six major policy reforms and a phased implementation plan aligned with SDG-4 and NEP 2020 benchmarks.",
                 badge: "6 reforms",
               },
               {
@@ -539,15 +1062,15 @@ export default function Home() {
                 icon: <FileText className="w-6 h-6" />,
                 iconBg: "bg-accent/10 text-accent",
                 title: "Funding Mechanisms",
-                desc: "Government schemes, CSR mandates, impact bonds, and international aid channels — with actual funding amounts and lead organizations.",
+                desc: "Government schemes, CSR mandates, development impact bonds, and international funding allocations.",
                 badge: "6 mechanisms",
               },
               {
                 href: "/get-involved",
                 icon: <Heart className="w-6 h-6" />,
-                iconBg: "bg-rose-100 text-rose-600",
+                iconBg: "bg-rose-100 text-rose-600 dark:bg-rose-950 dark:text-rose-300",
                 title: "Donate & Get Involved",
-                desc: "Direct donation links to 12 verified NGOs, volunteer opportunities, and a contact form for institutional partnerships.",
+                desc: "Direct donation links to 12 verified NGOs, volunteer opportunities, and civic advocacy programs.",
                 badge: "12 NGOs",
               },
             ].map((card, i) => (
@@ -560,20 +1083,20 @@ export default function Home() {
                 variants={fadeUp}
               >
                 <Link href={card.href}>
-                  <div className="group p-7 rounded-2xl bg-card border border-border hover:border-primary/50 hover:shadow-md transition-all cursor-pointer h-full card-lift">
-                    <div className="flex items-start gap-4 mb-4">
+                  <div className="group p-6 rounded-2xl bg-card border border-border hover:border-primary/50 hover:shadow-md transition-all cursor-pointer h-full card-lift">
+                    <div className="flex items-start gap-4 mb-3">
                       <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform ${card.iconBg}`}>
                         {card.icon}
                       </div>
                       <div className="flex-1">
                         <div className="flex items-center justify-between gap-2">
-                          <h3 className="text-lg font-bold text-foreground group-hover:text-primary transition-colors">{card.title}</h3>
-                          <ArrowRight className="w-5 h-5 opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-primary shrink-0" />
+                          <h3 className="text-base font-bold text-foreground group-hover:text-primary transition-colors">{card.title}</h3>
+                          <ArrowRight className="w-4 h-4 opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all text-primary shrink-0" />
                         </div>
                         <span className="text-xs font-medium text-muted-foreground bg-muted px-2 py-0.5 rounded-md">{card.badge}</span>
                       </div>
                     </div>
-                    <p className="text-muted-foreground text-sm leading-relaxed">{card.desc}</p>
+                    <p className="text-muted-foreground text-xs leading-relaxed">{card.desc}</p>
                   </div>
                 </Link>
               </motion.div>
