@@ -1,10 +1,19 @@
 import { Link, useLocation } from "wouter";
 import { Button } from "@/components/ui/button";
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { Menu, X, Search, LogIn, LogOut, ChevronDown } from "lucide-react";
-import { InstitutionSearchDialog } from "@/components/search/InstitutionSearchDialog";
 import { useAuth } from "@/context/AuthContext";
-import { AuthDialog } from "@/components/auth/AuthDialog";
+
+const InstitutionSearchDialog = lazy(() =>
+  import("@/components/search/InstitutionSearchDialog").then((m) => ({
+    default: m.InstitutionSearchDialog,
+  })),
+);
+const AuthDialog = lazy(() =>
+  import("@/components/auth/AuthDialog").then((m) => ({
+    default: m.AuthDialog,
+  })),
+);
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,7 +50,7 @@ export function Navbar() {
   const [location] = useLocation();
   const [open, setOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const { user, isAuthenticated, openAuthModal, logout } = useAuth();
+  const { user, isAuthenticated, isAuthModalOpen, openAuthModal, logout } = useAuth();
 
   const isSecondaryActive = secondaryLinks.some((l) => l.href === location);
 
@@ -318,11 +327,19 @@ export function Navbar() {
         )}
       </header>
 
-      {/* Global search dialog — available from every page */}
-      <InstitutionSearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
+      {/* Global search dialog — lazy-loaded on first open */}
+      {searchOpen && (
+        <Suspense fallback={null}>
+          <InstitutionSearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
+        </Suspense>
+      )}
 
-      {/* Authentication Modal Dialog */}
-      <AuthDialog />
+      {/* Authentication Modal Dialog — lazy-loaded on first open */}
+      {isAuthModalOpen && (
+        <Suspense fallback={null}>
+          <AuthDialog />
+        </Suspense>
+      )}
     </>
   );
 }
