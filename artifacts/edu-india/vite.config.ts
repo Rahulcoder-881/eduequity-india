@@ -34,7 +34,12 @@ function escapeXml(value: string): string {
 }
 
 function getSiteUrl(): string {
-  const domains = process.env.APP_URL || process.env.VITE_APP_URL || process.env.SITE_URL;
+  const domains =
+    process.env.APP_URL ||
+    process.env.VITE_APP_URL ||
+    process.env.SITE_URL ||
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+    process.env.VERCEL_URL;
   if (domains) {
     const first = domains.split(",")[0].trim();
     const candidate = first.startsWith("http") ? first : `https://${first}`;
