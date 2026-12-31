@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { Link, useSearch, useLocation } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
 import type { Institution } from "@workspace/api-client-react";
 import {
   INSTITUTION_TYPE_LABELS as TYPE_LABELS,
@@ -170,7 +170,6 @@ export default function Institutions() {
   const [nirfOnly, setNirfOnly] = useState(params.get("nirf") === "true");
   const [savedOnly, setSavedOnly] = useState(false);
   const [sortBy, setSortBy] = useState(params.get("sort") ?? "relevance");
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
   const { savedIds, toggleSave, isSaved } = useSavedColleges();
   const { toast } = useToast();
@@ -182,11 +181,6 @@ export default function Institutions() {
     }, 180);
     return () => clearTimeout(timer);
   }, [query]);
-
-  // Reset pagination when filters change
-  useEffect(() => {
-    setVisibleCount(PAGE_SIZE);
-  }, [debouncedQuery, typeFilter, stateFilter, naacFilter, nirfOnly, savedOnly, sortBy]);
 
   // Keep URL query params shareable
   useEffect(() => {
@@ -215,18 +209,38 @@ export default function Institutions() {
     },
   });
 
-  // Server-side filtered, sorted, paginated query (fetches only visible slice!)
-  const { data, isLoading, isFetching, isError, refetch } = useQuery<{ items: Institution[]; total: number }>({
-    queryKey: ["institutions-search", debouncedQuery, typeFilter, stateFilter, naacFilter, nirfOnly, sortBy, savedOnly, savedOnly ? savedIds.join(",") : "", visibleCount],
+  // Server-side filtered, sorted, paginated infinite query (PAGE_SIZE per page)
+  const {
+    data,
+    isLoading,
+    isFetching,
+    isError,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    hasNextPage,
+    fetchNextPage,
+    refetch,
+  } = useInfiniteQuery<{ items: Institution[]; total: number }>({
+    queryKey: [
+      "institutions-directory",
+      debouncedQuery,
+      typeFilter,
+      stateFilter,
+      naacFilter,
+      nirfOnly,
+      sortBy,
+      savedOnly,
+      savedOnly ? savedIds.join(",") : "",
+    ],
+    initialPageParam: 1,
     staleTime: 5 * 60 * 1000,
-    placeholderData: (prev) => prev,
-    queryFn: async () => {
+    queryFn: async ({ pageParam }) => {
       if (savedOnly && savedIds.length === 0) {
         return { items: [], total: 0 };
       }
       const sp = new URLSearchParams({
-        page: "1",
-        limit: String(Math.min(visibleCount, 100)),
+        page: String(pageParam),
+        limit: String(PAGE_SIZE),
         sort: sortBy,
       });
       if (debouncedQuery) sp.set("q", debouncedQuery);
@@ -239,18 +253,24 @@ export default function Institutions() {
       const res = await fetch(`/api/institutions?${sp.toString()}`);
       if (!res.ok) throw new Error("Failed to load institutions");
       const totalHeader = res.headers.get("X-Total-Count");
-      const items = (await res.json()) as Institution[];
+      const pageItems = (await res.json()) as Institution[];
+      const parsedTotal = totalHeader ? Number.parseInt(totalHeader, 10) : Number.NaN;
       return {
-        items,
-        total: totalHeader ? Number.parseInt(totalHeader, 10) : items.length,
+        items: pageItems,
+        total: Number.isFinite(parsedTotal) ? parsedTotal : pageItems.length,
       };
+    },
+    getNextPageParam: (lastPage, allPages) => {
+      if (lastPage.items.length === 0) return undefined;
+      const loadedCount = allPages.reduce((sum, p) => sum + p.items.length, 0);
+      return loadedCount < lastPage.total ? allPages.length + 1 : undefined;
     },
   });
 
   const typeCounts = new Map((meta?.types ?? []).map((t) => [t.type, t.count]));
-  const items = data?.items ?? [];
-  const totalMatches = data?.total ?? 0;
-  const hasMore = items.length < totalMatches;
+  const items = data?.pages.flatMap((p) => p.items) ?? [];
+  const totalMatches = data?.pages[0]?.total ?? 0;
+  const hasMore = Boolean(hasNextPage);
 
   const handleToggleSave = useCallback(
     (id: string) => {
@@ -493,7 +513,7 @@ export default function Institutions() {
         </div>
 
         {/* Grid */}
-        {isError ? (
+        {isError && items.length === 0 ? (
           <div role="alert" className="py-16 text-center rounded-2xl border border-destructive/30 bg-destructive/5 space-y-3">
             <AlertCircle className="w-8 h-8 text-destructive mx-auto" />
             <h2 className="font-bold text-foreground">Unable to load institutions</h2>
@@ -538,15 +558,32 @@ export default function Institutions() {
               ))}
             </div>
 
-            {hasMore && (
-              <div className="flex justify-center mt-10">
+            {isFetchNextPageError && (
+              <div role="alert" className="mt-8 p-4 rounded-xl border border-destructive/30 bg-destructive/5 flex flex-col sm:flex-row items-center justify-center gap-3 text-center sm:text-left">
+                <span className="inline-flex items-center gap-2 text-sm text-destructive font-medium">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  Failed to load more institutions. Your previously loaded colleges are still shown above.
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void fetchNextPage()}
+                  disabled={isFetchingNextPage}
+                >
+                  Retry
+                </Button>
+              </div>
+            )}
+
+            {hasMore && !isFetchNextPageError && (
+              <div className="flex justify-center mt-8">
                 <button
                   type="button"
-                  onClick={() => setVisibleCount((c) => Math.min(c + PAGE_SIZE, 100))}
-                  disabled={isFetching || visibleCount >= 100}
+                  onClick={() => void fetchNextPage()}
+                  disabled={isFetchingNextPage}
                   className="px-8 py-2.5 rounded-full border-2 border-primary text-primary font-semibold text-sm hover:bg-primary hover:text-primary-foreground transition-colors disabled:opacity-50 cursor-pointer"
                 >
-                  {isFetching ? "Loading…" : `Load more (${totalMatches - items.length} remaining)`}
+                  {isFetchingNextPage ? "Loading…" : `Load more (${totalMatches - items.length} remaining)`}
                 </button>
               </div>
             )}
