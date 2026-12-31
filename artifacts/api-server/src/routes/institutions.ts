@@ -518,7 +518,23 @@ const institutions = [
 export const validatedInstitutions = ListInstitutionsResponse.parse(institutions);
 const institutionsById = new Map(validatedInstitutions.map((inst) => [inst.id, inst]));
 
-// Precomputed search index string for fast multi-token matching
+// Precomputed search index string with common Indian degree/branch aliases
+const SEARCH_ALIASES: Record<string, string[]> = {
+  cse: ["computer science", "computer engineering"],
+  ece: ["electronics", "communication"],
+  eee: ["electrical", "electronics"],
+  it: ["information technology"],
+  ai: ["artificial intelligence", "machine learning"],
+  ml: ["machine learning"],
+  btech: ["b.tech", "be "],
+  mtech: ["m.tech", "me "],
+  llb: ["law", "nlu"],
+  mbbs: ["medical", "aiims"],
+  mba: ["management", "iim"],
+  barch: ["b.arch", "architecture"],
+  bdes: ["b.des", "design"],
+};
+
 const searchIndex = validatedInstitutions.map((inst) => ({
   inst,
   haystack: [
@@ -647,7 +663,13 @@ router.get("/institutions", (req, res): void => {
       .split(/\s+/)
       .filter(Boolean)
       .slice(0, 8);
-    matched = matched.filter(({ haystack }) => tokens.every((tok) => haystack.includes(tok)));
+    matched = matched.filter(({ haystack }) =>
+      tokens.every((tok) => {
+        if (haystack.includes(tok)) return true;
+        const aliases = SEARCH_ALIASES[tok.replace(/\./g, "")];
+        return aliases ? aliases.some((alias) => haystack.includes(alias)) : false;
+      }),
+    );
   }
 
   let items = matched.map(({ inst }) => inst);

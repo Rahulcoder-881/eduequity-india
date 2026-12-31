@@ -114,6 +114,11 @@ describe("API Server integration & security", () => {
     const results = (await searchRes.json()) as { id: string }[];
     assert.ok(results.length >= 1);
     assert.equal(results[0].id, "iit-madras");
+
+    const aliasRes = await fetch(`${baseUrl}/api/institutions?q=CSE+Delhi&limit=5`);
+    assert.equal(aliasRes.status, 200);
+    const aliasResults = (await aliasRes.json()) as { id: string }[];
+    assert.ok(aliasResults.length >= 1);
   });
 
   test("GET /api/institutions/:id returns profile with acceptedExams and relatedInstitutions", async () => {
