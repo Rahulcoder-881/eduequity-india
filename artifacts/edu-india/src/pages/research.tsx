@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
+import { safeExternalUrl } from "@/lib/safe-url";
 
 interface ResearchPaper {
   id: string;
@@ -50,7 +51,7 @@ export default function ResearchPage() {
   const [sortBy, setSortBy] = useState<"citations" | "newest">("citations");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const { data, isLoading } = useQuery<{
+  const { data, isLoading, isError, refetch } = useQuery<{
     total: number;
     papers: ResearchPaper[];
     categories: CategoryOption[];
@@ -211,8 +212,19 @@ export default function ResearchPage() {
       </section>
 
       {/* ── PAPERS LIST ──────────────────────────────────────── */}
-      <main className="container mx-auto px-4 max-w-7xl py-8 flex-1">
-        {isLoading ? (
+      <div className="container mx-auto px-4 max-w-7xl py-8 flex-1">
+        {isError ? (
+          <div role="alert" className="text-center py-16 border border-destructive/30 rounded-2xl bg-destructive/5">
+            <BookOpen className="w-10 h-10 text-destructive mx-auto mb-3" />
+            <h3 className="font-semibold text-lg text-foreground mb-1">Unable to load research papers</h3>
+            <p className="text-xs text-muted-foreground max-w-md mx-auto mb-4">
+              Please check your connection and try again.
+            </p>
+            <Button variant="outline" size="sm" onClick={() => void refetch()}>
+              Retry
+            </Button>
+          </div>
+        ) : isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {[1, 2, 3, 4].map((i) => (
               <div key={i} className="p-6 rounded-2xl border border-border bg-card space-y-3">
@@ -275,7 +287,7 @@ export default function ResearchPage() {
 
                   {/* Title */}
                   <h2 className="font-serif text-lg font-bold text-foreground leading-snug mb-2 hover:text-primary transition-colors">
-                    <a href={paper.oaUrl} target="_blank" rel="noopener noreferrer" className="flex items-start gap-1 group">
+                    <a href={safeExternalUrl(paper.oaUrl) ?? "#"} target="_blank" rel="noopener noreferrer" className="flex items-start gap-1 group">
                       <span>{paper.title}</span>
                       <ArrowUpRight className="w-4 h-4 shrink-0 text-muted-foreground group-hover:text-primary transition-colors mt-0.5" />
                     </a>
@@ -369,7 +381,7 @@ export default function ResearchPage() {
             All research metadata, DOIs, and citation counts are aggregated via <strong>OpenAlex</strong> (CC0 metadata) and open-access peer-reviewed journals. Individual papers are licensed under their respective authors' open-access publication agreements (Creative Commons CC BY / CC BY-NC).
           </p>
         </section>
-      </main>
+      </div>
     </div>
   );
 }

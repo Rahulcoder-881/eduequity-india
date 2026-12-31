@@ -3,8 +3,7 @@ import { ListCaseStudiesResponse } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
-router.get("/case-studies", async (_req, res): Promise<void> => {
-  const caseStudies = [
+const validatedCaseStudies = ListCaseStudiesResponse.parse([
     // ── ERA 1: NATION BUILDING & EARLY FOUNDATIONS (1947–1975) ─────────────
     {
       id: 1,
@@ -666,9 +665,24 @@ router.get("/case-studies", async (_req, res): Promise<void> => {
         systemicLegacy: "Plays an indispensable role in shaping India's National Curriculum Frameworks (NCF 2005 and NCF 2023), teacher professional standards, and field research on systemic educational equity.",
       },
     },
-  ];
+]);
 
-  res.json(caseStudies);
+router.get("/case-studies", (_req, res): void => {
+  res.json(validatedCaseStudies);
+});
+
+router.get("/case-studies/:id", (req, res): void => {
+  const id = Number.parseInt(req.params.id, 10);
+  if (!Number.isInteger(id) || id <= 0) {
+    res.status(400).json({ error: "Invalid case study ID." });
+    return;
+  }
+  const study = validatedCaseStudies.find((s) => s.id === id);
+  if (!study) {
+    res.status(404).json({ error: "Case study not found." });
+    return;
+  }
+  res.json(study);
 });
 
 export default router;

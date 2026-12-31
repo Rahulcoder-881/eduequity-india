@@ -3,8 +3,7 @@ import { ListFundingMechanismsResponse } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
-router.get("/funding/mechanisms", async (_req, res): Promise<void> => {
-  const mechanisms = [
+const validatedMechanisms = ListFundingMechanismsResponse.parse([
     {
       id: 1,
       name: "Samagra Shiksha (Integrated Education Scheme)",
@@ -98,8 +97,10 @@ router.get("/funding/mechanisms", async (_req, res): Promise<void> => {
         { name: "Pratham (Community Programs)", url: "https://www.pratham.org" },
       ],
     },
-  ];
-  res.json(ListFundingMechanismsResponse.parse(mechanisms));
+]);
+
+router.get("/funding/mechanisms", (_req, res): void => {
+  res.json(validatedMechanisms);
 });
 
 export default router;

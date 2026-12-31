@@ -3,8 +3,7 @@ import { ListInterventionsResponse } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
-router.get("/interventions", async (_req, res): Promise<void> => {
-  const interventions = [
+const validatedInterventions = ListInterventionsResponse.parse([
     {
       id: 1,
       name: "Anganwadi / ICDS Early Childhood Program",
@@ -159,8 +158,10 @@ router.get("/interventions", async (_req, res): Promise<void> => {
       ],
       evidenceLevel: "rigorous_rct" as const,
     },
-  ];
-  res.json(ListInterventionsResponse.parse(interventions));
+]);
+
+router.get("/interventions", (_req, res): void => {
+  res.json(validatedInterventions);
 });
 
 export default router;

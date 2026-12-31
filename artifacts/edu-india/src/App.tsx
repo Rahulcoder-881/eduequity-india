@@ -1,12 +1,14 @@
 import { lazy, Suspense } from "react";
 import { Switch, Route, Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MotionConfig } from "framer-motion";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { Navbar } from "@/components/layout/Navbar";
 import { Footer } from "@/components/layout/Footer";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AuthProvider } from "@/context/AuthContext";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 const Home = lazy(() => import("@/pages/home"));
 const Overview = lazy(() => import("@/pages/overview"));
@@ -52,26 +54,28 @@ function Router() {
   return (
     <div className="flex flex-col min-h-screen">
       <Navbar />
-      <main className="flex-1">
-        <Suspense fallback={<PageFallback />}>
-          <Switch>
-            <Route path="/" component={Home} />
-            <Route path="/overview" component={Overview} />
-            <Route path="/barriers" component={Barriers} />
-            <Route path="/interventions" component={Interventions} />
-            <Route path="/case-studies" component={CaseStudies} />
-            <Route path="/funding" component={Funding} />
-            <Route path="/get-involved" component={GetInvolved} />
-            <Route path="/policy" component={PolicyRecommendations} />
-            <Route path="/state-map" component={IndiaMap} />
-            <Route path="/india-map" component={IndiaMap} />
-            <Route path="/colleges" component={Institutions} />
-            <Route path="/institutions" component={Institutions} />
-            <Route path="/exams" component={Exams} />
-            <Route path="/research" component={Research} />
-            <Route component={NotFound} />
-          </Switch>
-        </Suspense>
+      <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
+        <ErrorBoundary>
+          <Suspense fallback={<PageFallback />}>
+            <Switch>
+              <Route path="/" component={Home} />
+              <Route path="/overview" component={Overview} />
+              <Route path="/barriers" component={Barriers} />
+              <Route path="/interventions" component={Interventions} />
+              <Route path="/case-studies" component={CaseStudies} />
+              <Route path="/funding" component={Funding} />
+              <Route path="/get-involved" component={GetInvolved} />
+              <Route path="/policy" component={PolicyRecommendations} />
+              <Route path="/state-map" component={IndiaMap} />
+              <Route path="/india-map" component={IndiaMap} />
+              <Route path="/colleges" component={Institutions} />
+              <Route path="/institutions" component={Institutions} />
+              <Route path="/exams" component={Exams} />
+              <Route path="/research" component={Research} />
+              <Route component={NotFound} />
+            </Switch>
+          </Suspense>
+        </ErrorBoundary>
       </main>
       <Footer />
     </div>
@@ -80,16 +84,18 @@ function Router() {
 
 function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <AuthProvider>
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-            <Router />
-          </WouterRouter>
-          <Toaster />
-        </AuthProvider>
-      </TooltipProvider>
-    </QueryClientProvider>
+    <MotionConfig reducedMotion="user">
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <AuthProvider>
+            <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+              <Router />
+            </WouterRouter>
+            <Toaster />
+          </AuthProvider>
+        </TooltipProvider>
+      </QueryClientProvider>
+    </MotionConfig>
   );
 }
 

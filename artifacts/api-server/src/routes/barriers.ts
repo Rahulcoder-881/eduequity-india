@@ -3,8 +3,7 @@ import { ListBarriersResponse } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
-router.get("/barriers", async (_req, res): Promise<void> => {
-  const barriers = [
+const validatedBarriers = ListBarriersResponse.parse([
     {
       id: 1,
       category: "Economic",
@@ -117,8 +116,10 @@ router.get("/barriers", async (_req, res): Promise<void> => {
       affectedGroups: ["Adolescent students", "First-generation learners", "Girls", "Children from low-income families"],
       severity: "high" as const,
     },
-  ];
-  res.json(ListBarriersResponse.parse(barriers));
+]);
+
+router.get("/barriers", (_req, res): void => {
+  res.json(validatedBarriers);
 });
 
 export default router;

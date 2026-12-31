@@ -88,6 +88,7 @@ app.use(
     hsts: isProduction
       ? { maxAge: 31_536_000, includeSubDomains: true, preload: true }
       : false,
+    frameguard: { action: "deny" },
     referrerPolicy: { policy: "strict-origin-when-cross-origin" },
     xContentTypeOptions: true,
   }),
@@ -121,6 +122,40 @@ app.use(
 
 app.use(cors(corsOptions));
 app.use(cookieParser());
+
+// Defense-in-depth CSRF check for state-changing requests
+const STATE_CHANGING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+app.use("/api", (req: Request, res: Response, next: NextFunction) => {
+  if (!STATE_CHANGING_METHODS.has(req.method)) {
+    next();
+    return;
+  }
+
+  const secFetchSite = req.headers["sec-fetch-site"];
+  if (typeof secFetchSite === "string" && secFetchSite === "cross-site") {
+    res.status(403).json({ error: "Cross-site state-changing request rejected." });
+    return;
+  }
+
+  const origin = req.headers.origin;
+  if (typeof origin === "string" && origin.length > 0) {
+    const requestHost = req.headers.host;
+    let sameHost = false;
+    if (requestHost) {
+      try {
+        sameHost = new URL(origin).host === requestHost;
+      } catch {
+        sameHost = false;
+      }
+    }
+    if (!sameHost && !allowedOrigins.has(origin)) {
+      res.status(403).json({ error: "Invalid request origin." });
+      return;
+    }
+  }
+
+  next();
+});
 
 // Guard against oversized payload attacks with explicit body limits
 app.use(express.json({ limit: "100kb" }));

@@ -23,8 +23,8 @@ const SourceNote = ({ children }: { children: React.ReactNode }) => (
 );
 
 export default function Overview() {
-  const { data: dropoutRates, isLoading: isLoadingDropout } = useGetDropoutRates();
-  const { data: enrollmentTrends, isLoading: isLoadingTrends } = useGetEnrollmentTrends();
+  const { data: dropoutRates, isLoading: isLoadingDropout, isError: isErrorDropout, refetch: refetchDropout } = useGetDropoutRates();
+  const { data: enrollmentTrends, isLoading: isLoadingTrends, isError: isErrorTrends, refetch: refetchTrends } = useGetEnrollmentTrends();
 
   return (
     <div className="container mx-auto px-4 py-12 md:py-20">
@@ -71,7 +71,17 @@ export default function Overview() {
           <h3 className="text-xl font-bold text-foreground mb-1">Dropout Rates by Demographic</h3>
           <p className="text-xs text-muted-foreground mb-5">Elementary level (classes I–VIII), %</p>
           <div className="h-[300px] w-full">
-            {isLoadingDropout ? (
+            {isErrorDropout ? (
+              <div role="alert" className="h-full flex flex-col items-center justify-center gap-2 text-center">
+                <p className="text-sm text-destructive">Failed to load dropout rates.</p>
+                <button
+                  onClick={() => void refetchDropout()}
+                  className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-border bg-background hover:bg-muted transition-colors"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : isLoadingDropout ? (
               <Skeleton className="w-full h-full" />
             ) : dropoutRates ? (
               <ResponsiveContainer width="100%" height="100%">
@@ -131,12 +141,22 @@ export default function Overview() {
         <div className="max-w-2xl mb-8">
           <h3 className="text-2xl font-bold text-foreground mb-3">Gross Enrollment Ratio Trends</h3>
           <p className="text-muted-foreground">
-            While primary enrollment has reached near-universal levels (99.1%), the sharp drop-off at secondary and higher education remains a critical bottleneck — especially for marginalized communities.
+            While primary enrollment has reached near-universal levels (99.2%), the sharp drop-off at secondary and higher education remains a critical bottleneck — especially for marginalized communities.
           </p>
         </div>
 
         <div className="h-[400px] w-full">
-          {isLoadingTrends ? (
+          {isErrorTrends ? (
+            <div role="alert" className="h-full flex flex-col items-center justify-center gap-2 text-center">
+              <p className="text-sm text-destructive">Failed to load enrollment trends.</p>
+              <button
+                onClick={() => void refetchTrends()}
+                className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-border bg-background hover:bg-muted transition-colors"
+              >
+                Retry
+              </button>
+            </div>
+          ) : isLoadingTrends ? (
             <Skeleton className="w-full h-full" />
           ) : enrollmentTrends ? (
             <ResponsiveContainer width="100%" height="100%">

@@ -8,7 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { ExternalLink, MapPin, TrendingDown, TrendingUp, BookOpen, Users } from "lucide-react";
 import type { StateEducationStat } from "@workspace/api-client-react";
 
-const GEO_URL = `${import.meta.env.BASE_URL}india-states.json`;
+const GEO_URL = `${import.meta.env.BASE_URL}india-states.topo.json`;
+
+interface GeoFeature {
+  rsmKey: string;
+  properties: {
+    NAME_1: string;
+  };
+}
 
 const METRICS = [
   {
@@ -75,7 +82,7 @@ function StatRow({ label, value, unit, icon }: { label: string; value: number | 
 }
 
 export default function IndiaMap() {
-  const { data: stateStats, isLoading } = useGetStateStats();
+  const { data: stateStats, isLoading, isError, refetch } = useGetStateStats();
   const [selectedMetric, setSelectedMetric] = useState<MetricKey>("dropoutRate");
   const [selectedState, setSelectedState] = useState<StateEducationStat | null>(null);
   const [hoveredGeoName, setHoveredGeoName] = useState<string | null>(null);
@@ -150,7 +157,17 @@ export default function IndiaMap() {
               </span>
             </div>
 
-            {isLoading ? (
+            {isError ? (
+              <div role="alert" className="w-full h-[500px] rounded-xl border border-destructive/30 bg-destructive/5 flex flex-col items-center justify-center gap-3 text-center px-6">
+                <p className="text-sm font-medium text-destructive">Failed to load state education statistics.</p>
+                <button
+                  onClick={() => void refetch()}
+                  className="text-xs font-semibold px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-muted transition-colors"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : isLoading ? (
               <Skeleton className="w-full h-[500px] rounded-xl" />
             ) : (
               <ComposableMap
@@ -159,16 +176,21 @@ export default function IndiaMap() {
                 width={700}
                 height={560}
                 style={{ width: "100%", height: "auto" }}
+                role="region"
+                aria-label={`Interactive choropleth map of India showing ${metric.label}`}
               >
                 <Geographies geography={GEO_URL}>
-                  {({ geographies }: { geographies: any[] }) =>
-                    geographies.map((geo: any) => {
-                      const geoName = geo.properties.NAME_1 as string;
+                  {({ geographies }: { geographies: GeoFeature[] }) =>
+                    geographies.map((geo) => {
+                      const geoName = geo.properties.NAME_1;
                       const stateData = dataByGeoName[geoName];
                       const value = stateData ? (stateData[selectedMetric] as number) : undefined;
                       const fillColor = value !== undefined ? colorScale(value) : "#e2e8f0";
                       const isSelected = selectedState?.geoName === geoName;
                       const isHovered = hoveredGeoName === geoName;
+                      const label = stateData
+                        ? `${stateData.state}: ${metric.label} ${value}${metric.unit}`
+                        : `${geoName}: no data available`;
 
                       return (
                         <Geography
@@ -177,13 +199,25 @@ export default function IndiaMap() {
                           fill={fillColor}
                           stroke={isSelected ? "#1e293b" : "#ffffff"}
                           strokeWidth={isSelected ? 2 : 0.7}
+                          role={stateData ? "button" : undefined}
+                          tabIndex={stateData ? 0 : -1}
+                          aria-label={label}
+                          aria-pressed={stateData ? isSelected : undefined}
                           style={{
                             default: { outline: "none", opacity: isHovered && !isSelected ? 0.8 : 1 },
-                            hover: { outline: "none", cursor: "pointer", opacity: 0.85 },
+                            hover: { outline: "none", cursor: stateData ? "pointer" : "default", opacity: 0.85 },
                             pressed: { outline: "none" },
                           }}
                           onMouseEnter={() => setHoveredGeoName(geoName)}
                           onMouseLeave={() => setHoveredGeoName(null)}
+                          onFocus={() => setHoveredGeoName(geoName)}
+                          onBlur={() => setHoveredGeoName(null)}
+                          onKeyDown={(e: React.KeyboardEvent<SVGPathElement>) => {
+                            if (stateData && (e.key === "Enter" || e.key === " ")) {
+                              e.preventDefault();
+                              setSelectedState(stateData === selectedState ? null : stateData);
+                            }
+                          }}
                           onClick={() => {
                             if (stateData) setSelectedState(stateData === selectedState ? null : stateData);
                           }}

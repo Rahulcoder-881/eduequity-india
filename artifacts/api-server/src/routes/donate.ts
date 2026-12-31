@@ -17,6 +17,17 @@ const MAX_MESSAGE_LENGTH = 5000;
 const MAX_DONATION_AMOUNT = 10_000_000;
 
 router.post("/donate", async (req, res): Promise<void> => {
+  // Honeypot trap: silently accept bot submissions without sending emails
+  if (typeof req.body?.website === "string" && req.body.website.trim().length > 0) {
+    res.status(201).json({
+      id: crypto.randomUUID(),
+      message: "Thank you! Your pledge has been recorded.",
+      name: "Supporter",
+      amount: 0,
+    });
+    return;
+  }
+
   const parsed = SubmitDonationBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Please check your donation form fields and try again." });
@@ -73,6 +84,15 @@ router.post("/donate", async (req, res): Promise<void> => {
 });
 
 router.post("/contact", async (req, res): Promise<void> => {
+  // Honeypot trap: silently accept bot submissions without sending emails
+  if (typeof req.body?.website === "string" && req.body.website.trim().length > 0) {
+    res.status(201).json({
+      id: crypto.randomUUID(),
+      message: "Thank you for reaching out. We have received your inquiry.",
+    });
+    return;
+  }
+
   const parsed = SubmitContactBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Please check your contact form fields and try again." });

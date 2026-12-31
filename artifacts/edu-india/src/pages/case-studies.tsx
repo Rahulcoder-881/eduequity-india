@@ -1,5 +1,7 @@
 import { useState, useMemo } from "react";
 import { useListCaseStudies } from "@workspace/api-client-react";
+import type { CaseStudy, InstitutionLink } from "@workspace/api-client-react";
+import { safeExternalUrl } from "@/lib/safe-url";
 import { motion } from "framer-motion";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from "@/components/ui/card";
@@ -24,7 +26,7 @@ interface EraDefinition {
   label: string;
   range: string;
   description: string;
-  matchFn: (study: any) => boolean;
+  matchFn: (study: CaseStudy) => boolean;
 }
 
 const eras: EraDefinition[] = [
@@ -73,10 +75,10 @@ const eras: EraDefinition[] = [
 ];
 
 export default function CaseStudies() {
-  const { data: caseStudies, isLoading } = useListCaseStudies();
+  const { data: caseStudies, isLoading, isError, refetch } = useListCaseStudies();
   const [selectedEra, setSelectedEra] = useState("all");
   const [search, setSearch] = useState("");
-  const [selectedStudy, setSelectedStudy] = useState<any | null>(null);
+  const [selectedStudy, setSelectedStudy] = useState<CaseStudy | null>(null);
 
   const filteredStudies = useMemo(() => {
     if (!caseStudies) return [];
@@ -140,7 +142,7 @@ export default function CaseStudies() {
       </section>
 
       {/* ── MAIN CONTENT ─────────────────────────────────────── */}
-      <main className="container mx-auto px-4 py-10 max-w-7xl flex-1">
+      <div className="container mx-auto px-4 py-10 max-w-7xl flex-1">
         {/* ERA TIMELINE SELECTOR TABS */}
         <div className="mb-8">
           <div className="flex items-center justify-between mb-3">
@@ -219,7 +221,16 @@ export default function CaseStudies() {
         </div>
 
         {/* CASE STUDIES CARDS GRID */}
-        {isLoading ? (
+        {isError ? (
+          <div role="alert" className="text-center py-16 border border-destructive/30 rounded-2xl bg-destructive/5">
+            <AlertCircle className="w-10 h-10 text-destructive mx-auto mb-3" />
+            <h3 className="font-semibold text-base text-foreground mb-1">Unable to load case studies</h3>
+            <p className="text-xs text-muted-foreground mb-4">Please check your connection and try again.</p>
+            <Button variant="outline" size="sm" onClick={() => void refetch()}>
+              Retry
+            </Button>
+          </div>
+        ) : isLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {[...Array(6)].map((_, i) => (
               <Card key={i} className="border-border overflow-hidden">
@@ -366,10 +377,13 @@ export default function CaseStudies() {
                           Citations &amp; Resource Portals:
                         </span>
                         <div className="flex flex-wrap gap-1.5">
-                          {study.fundingLinks.map((link: any, i: number) => (
+                          {study.fundingLinks.map((link: InstitutionLink, i: number) => {
+                            const safeHref = safeExternalUrl(link.url);
+                            if (!safeHref) return null;
+                            return (
                             <a
                               key={i}
-                              href={link.url}
+                              href={safeHref}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-md border border-border text-muted-foreground hover:text-primary hover:border-primary/40 hover:bg-card transition-colors"
@@ -377,7 +391,8 @@ export default function CaseStudies() {
                               <span>{link.name}</span>
                               <ExternalLink className="w-2.5 h-2.5 shrink-0 opacity-70" />
                             </a>
-                          ))}
+                            );
+                          })}
                         </div>
                       </div>
                     )}
@@ -405,7 +420,7 @@ export default function CaseStudies() {
             </Button>
           </div>
         )}
-      </main>
+      </div>
 
       {/* ── IN-DEPTH CASE BRIEF MODAL DIALOG ──────────────────── */}
       <Dialog open={!!selectedStudy} onOpenChange={(open) => !open && setSelectedStudy(null)}>
@@ -530,10 +545,13 @@ export default function CaseStudies() {
                     <ExternalLink className="w-3 h-3" />
                   </a>
 
-                  {selectedStudy.fundingLinks?.map((link: any, i: number) => (
+                  {selectedStudy.fundingLinks?.map((link: InstitutionLink, i: number) => {
+                    const safeHref = safeExternalUrl(link.url);
+                    if (!safeHref) return null;
+                    return (
                     <a
                       key={i}
-                      href={link.url}
+                      href={safeHref}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border border-border hover:border-primary/40 hover:bg-muted transition-colors text-foreground"
@@ -541,7 +559,8 @@ export default function CaseStudies() {
                       <span>{link.name}</span>
                       <ExternalLink className="w-3 h-3 text-muted-foreground" />
                     </a>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </div>

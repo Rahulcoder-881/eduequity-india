@@ -4,10 +4,9 @@ import { GetStateStatsResponse } from "@workspace/api-zod";
 const router: IRouter = Router();
 
 // Data: UDISE+ 2022-23, NFHS-5, Census 2011 projections
-// geoName must match the NAME_1 field in the india-states.json GeoJSON
+// geoName must match the NAME_1 field in india-states.topo.json
 
-router.get("/stats/states", async (_req, res): Promise<void> => {
-  const states = [
+const validatedStates = GetStateStatsResponse.parse([
     {
       state: "Andaman & Nicobar Islands",
       geoName: "Andaman and Nicobar",
@@ -404,9 +403,10 @@ router.get("/stats/states", async (_req, res): Promise<void> => {
       girlsDropoutRate: 13.4,
       highlight: "Kanyashree Prakalpa conditional cash transfer won UN Public Service Award in 2017.",
     },
-  ];
+]);
 
-  res.json(GetStateStatsResponse.parse(states));
+router.get("/stats/states", (_req, res): void => {
+  res.json(validatedStates);
 });
 
 export default router;

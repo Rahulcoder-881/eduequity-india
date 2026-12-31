@@ -14,10 +14,13 @@ import researchRouter from "./research";
 
 const router: IRouter = Router();
 
-function staticCache(maxAgeSeconds: number) {
+function staticCache(maxAgeSeconds: number, sMaxAgeSeconds = maxAgeSeconds) {
   return (req: Request, res: Response, next: NextFunction) => {
     if (req.method === "GET" || req.method === "HEAD") {
-      res.set("Cache-Control", `public, max-age=${maxAgeSeconds}, stale-while-revalidate=${maxAgeSeconds * 2}`);
+      res.set(
+        "Cache-Control",
+        `public, max-age=${maxAgeSeconds}, s-maxage=${sMaxAgeSeconds}, stale-while-revalidate=${sMaxAgeSeconds * 7}`,
+      );
     }
     next();
   };

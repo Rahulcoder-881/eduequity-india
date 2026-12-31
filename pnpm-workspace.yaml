@@ -108,9 +108,10 @@ overrides:
   # [MED] postcss-selector-parser quadratic complexity
   #   GHSA-7227-447g-8p9j
   postcss-selector-parser: ">=6.1.5"
-  # [MED] minimatch potential denial of service & cache-key weighting bypass
-  #   GHSA-f8rx-m2v5-m9v5, GHSA-3924-r96c-gp9w
-  minimatch: ">=11.0.10"
+  # [MED] minimatch potential denial of service, cache-key bypass & compile-time CPU DoS
+  #   GHSA-f8rx-m2v5-m9v5, GHSA-3924-r96c-gp9w, GHSA-p9q2-3w37-w9wr, GHSA-69rp-mmxg-f33g
+  minimatch: ">=11.0.25"
+  "@isaacs/nonrecursive-glob-match": ">=1.1.11"
   # [LOW] @babel/core arbitrary file read via sourceMappingURL comment
   #   GHSA-4x5r-pxfx-6jf8
   "@babel/core": ">=7.29.6"

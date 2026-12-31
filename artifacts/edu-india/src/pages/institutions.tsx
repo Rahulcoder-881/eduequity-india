@@ -1,44 +1,16 @@
 import { useListInstitutions, getListInstitutionsQueryKey } from "@workspace/api-client-react";
 import type { Institution } from "@workspace/api-client-react";
+import {
+  INSTITUTION_TYPE_LABELS as TYPE_LABELS,
+  INSTITUTION_TYPE_COLORS as TYPE_COLORS,
+  INSTITUTION_TYPE_FILTER_GROUPS as TYPE_FILTER_GROUPS,
+} from "@/lib/institution-meta";
+import { safeExternalUrl } from "@/lib/safe-url";
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { useSearch } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Search, ExternalLink, MapPin, GraduationCap, BookOpen, X, Calendar, Award, ChevronDown } from "lucide-react";
-
-const TYPE_LABELS: Record<string, string> = {
-  "central-university": "Central University",
-  "state-university": "State University",
-  iit: "IIT",
-  nit: "NIT",
-  iim: "IIM",
-  aiims: "AIIMS",
-  iiit: "IIIT",
-  nlaw: "National Law University",
-  cfti: "CFTI / Research",
-  "deemed-university": "Deemed University",
-  "du-college": "Delhi University College",
-  "mu-college": "Mumbai University College",
-  "sppu-college": "Pune University College",
-  other: "Other",
-};
-
-const TYPE_COLORS: Record<string, string> = {
-  iit: "bg-blue-100 text-blue-700 border-blue-200",
-  nit: "bg-indigo-100 text-indigo-700 border-indigo-200",
-  iim: "bg-amber-100 text-amber-700 border-amber-200",
-  aiims: "bg-red-100 text-red-700 border-red-200",
-  iiit: "bg-purple-100 text-purple-700 border-purple-200",
-  nlaw: "bg-emerald-100 text-emerald-700 border-emerald-200",
-  "central-university": "bg-orange-100 text-orange-700 border-orange-200",
-  "state-university": "bg-teal-100 text-teal-700 border-teal-200",
-  cfti: "bg-pink-100 text-pink-700 border-pink-200",
-  "deemed-university": "bg-cyan-100 text-cyan-700 border-cyan-200",
-  "du-college": "bg-rose-100 text-rose-700 border-rose-200",
-  "mu-college": "bg-violet-100 text-violet-700 border-violet-200",
-  "sppu-college": "bg-lime-100 text-lime-700 border-lime-200",
-  other: "bg-gray-100 text-gray-600 border-gray-200",
-};
 
 const NAAC_COLORS: Record<string, string> = {
   "A++": "text-emerald-700 bg-emerald-50 border-emerald-200",
@@ -47,22 +19,6 @@ const NAAC_COLORS: Record<string, string> = {
   "B++": "text-amber-700 bg-amber-50 border-amber-200",
   "B+": "text-yellow-700 bg-yellow-50 border-yellow-200",
 };
-
-const TYPE_FILTER_GROUPS = [
-  { key: "all", label: "All Institutions" },
-  { key: "iit", label: "IITs" },
-  { key: "nit", label: "NITs" },
-  { key: "iim", label: "IIMs" },
-  { key: "aiims", label: "AIIMS" },
-  { key: "iiit", label: "IIITs" },
-  { key: "nlaw", label: "Law Universities" },
-  { key: "central-university", label: "Central Universities" },
-  { key: "state-university", label: "State Universities" },
-  { key: "cfti", label: "Research Institutes" },
-  { key: "du-college", label: "DU Colleges" },
-  { key: "mu-college", label: "MU Colleges" },
-  { key: "sppu-college", label: "Pune University Colleges" },
-];
 
 const PAGE_SIZE = 18;
 
@@ -123,14 +79,16 @@ function InstitutionCard({ inst }: { inst: Institution }) {
       </div>
 
       {/* Footer */}
-      <a
-        href={inst.website}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline underline-offset-2 mt-auto"
-      >
-        <ExternalLink className="w-3 h-3" /> Visit Official Website
-      </a>
+      {safeExternalUrl(inst.website) && (
+        <a
+          href={safeExternalUrl(inst.website)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary hover:underline underline-offset-2 mt-auto"
+        >
+          <ExternalLink className="w-3 h-3" /> Visit Official Website
+        </a>
+      )}
     </div>
   );
 }

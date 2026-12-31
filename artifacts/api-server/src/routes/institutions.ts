@@ -514,8 +514,66 @@ const institutions = [
   { id: "sppu-bvp-law", name: "Bharati Vidyapeeth New Law College", shortName: "BVP New Law College", type: "sppu-college" as const, state: "Maharashtra", city: "Pune", established: 1980, website: "https://bvlcpune.edu.in", naacGrade: "A", affiliation: "Savitribai Phule Pune University", description: "Pune station-area law college by the Bharati Vidyapeeth group. Affordable fees; strong focus on legal aid and public interest litigation. Large enrolment from rural Maharashtra.", courses: ["LLB (3-year)", "LLM", "Certificate in Taxation Law", "Certificate in Labour Law"], ugcRecognized: true },
 ];
 
-router.get("/institutions", (_req, res): void => {
-  res.json(ListInstitutionsResponse.parse(institutions));
+// Validated once at module boot to avoid re-parsing 407 items on every request
+const validatedInstitutions = ListInstitutionsResponse.parse(institutions);
+
+router.get("/institutions", (req, res): void => {
+  const { q, type, state, page, limit } = req.query;
+
+  const hasFilter =
+    (typeof q === "string" && q.trim().length > 0) ||
+    (typeof type === "string" && type !== "all" && type.trim().length > 0) ||
+    (typeof state === "string" && state !== "all" && state.trim().length > 0) ||
+    typeof page === "string" ||
+    typeof limit === "string";
+
+  if (!hasFilter) {
+    res.json(validatedInstitutions);
+    return;
+  }
+
+  let filtered = validatedInstitutions;
+
+  if (typeof type === "string" && type !== "all" && type.trim().length > 0) {
+    if (type.length > 50) {
+      res.status(400).json({ error: "Invalid type filter." });
+      return;
+    }
+    filtered = filtered.filter((inst) => inst.type === type);
+  }
+
+  if (typeof state === "string" && state !== "all" && state.trim().length > 0) {
+    if (state.length > 80) {
+      res.status(400).json({ error: "Invalid state filter." });
+      return;
+    }
+    filtered = filtered.filter((inst) => inst.state === state);
+  }
+
+  if (typeof q === "string" && q.trim().length > 0) {
+    if (q.length > 200) {
+      res.status(400).json({ error: "Search query cannot exceed 200 characters." });
+      return;
+    }
+    const query = q.trim().toLowerCase();
+    filtered = filtered.filter(
+      (inst) =>
+        inst.name.toLowerCase().includes(query) ||
+        inst.shortName?.toLowerCase().includes(query) ||
+        inst.state.toLowerCase().includes(query) ||
+        inst.city.toLowerCase().includes(query) ||
+        inst.type.toLowerCase().includes(query),
+    );
+  }
+
+  const total = filtered.length;
+  const parsedLimit = typeof limit === "string" ? Math.min(Math.max(Number.parseInt(limit, 10) || 20, 1), 100) : total;
+  const parsedPage = typeof page === "string" ? Math.max(Number.parseInt(page, 10) || 1, 1) : 1;
+  const start = (parsedPage - 1) * parsedLimit;
+  const items = filtered.slice(start, start + parsedLimit);
+
+  res.setHeader("X-Total-Count", String(total));
+  res.json(items);
 });
 
 export default router;

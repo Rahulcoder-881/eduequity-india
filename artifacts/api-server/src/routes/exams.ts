@@ -549,8 +549,10 @@ const exams = [
   },
 ];
 
+const validatedExams = ListExamsResponse.parse(exams);
+
 router.get("/exams", (_req, res): void => {
-  res.json(ListExamsResponse.parse(exams));
+  res.json(validatedExams);
 });
 
 export default router;
