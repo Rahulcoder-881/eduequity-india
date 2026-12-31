@@ -13,7 +13,7 @@
     "backend": {
       "root": "artifacts/api-server",
       "framework": "express",
-      "entrypoint": "src/app.ts"
+      "entrypoint": "src/index.ts"
     }
   },
   "headers": [
