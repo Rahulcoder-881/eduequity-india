@@ -89,15 +89,28 @@ describe("API Server integration & security", () => {
     assert.equal(body.length, 5);
   });
 
-  test("GET /api/institutions without filters returns full 406 verified list", async () => {
-    const res = await fetch(`${baseUrl}/api/institutions`);
-    assert.equal(res.status, 200);
-    const body = (await res.json()) as { id: string; website: string; affiliation: string; state: string }[];
-    assert.equal(body.length, 406);
-    assert.equal(new Set(body.map((i) => i.id)).size, 406);
-    assert.equal(new Set(body.map((i) => i.website)).size, 406);
-    assert.equal(body.some((i) => i.affiliation.startsWith("MHRD")), false);
-    const nios = body.find((i) => i.id === "nios");
+  test("GET /api/institutions always paginates (default 18, max 100) and covers all 406 verified items", async () => {
+    // Default unpaginated request returns 18 items with X-Total-Count
+    const defaultRes = await fetch(`${baseUrl}/api/institutions`);
+    assert.equal(defaultRes.status, 200);
+    assert.equal(defaultRes.headers.get("x-total-count"), "406");
+    const defaultBody = (await defaultRes.json()) as unknown[];
+    assert.equal(defaultBody.length, 18);
+
+    // Requests exceeding max limit are clamped to 100
+    const all: { id: string; website: string; affiliation: string; state: string }[] = [];
+    for (let page = 1; page <= 5; page++) {
+      const res = await fetch(`${baseUrl}/api/institutions?page=${page}&limit=999`);
+      assert.equal(res.status, 200);
+      const chunk = (await res.json()) as typeof all;
+      if (page < 5) assert.equal(chunk.length, 100);
+      all.push(...chunk);
+    }
+    assert.equal(all.length, 406);
+    assert.equal(new Set(all.map((i) => i.id)).size, 406);
+    assert.equal(new Set(all.map((i) => i.website)).size, 406);
+    assert.equal(all.some((i) => i.affiliation.startsWith("MHRD")), false);
+    const nios = all.find((i) => i.id === "nios");
     assert.equal(nios?.state, "Uttar Pradesh");
   });
 

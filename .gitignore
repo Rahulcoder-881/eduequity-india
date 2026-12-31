@@ -56,3 +56,8 @@ Thumbs.db
 *.key
 *.cert
 .vercel
+
+# Local AISHE raw exports & generated SQLite DB
+data/aishe/
+colleges.db
+colleges.db-*

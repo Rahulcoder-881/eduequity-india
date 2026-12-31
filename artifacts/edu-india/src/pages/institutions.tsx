@@ -48,6 +48,9 @@ interface InstitutionsMeta {
   states: { state: string; count: number }[];
   types: { type: string; count: number }[];
   naacGrades: { grade: string; count: number }[];
+  source?: string;
+  surveyYear?: string | null;
+  lastImportedAt?: string | null;
 }
 
 function InstitutionCard({
@@ -104,35 +107,41 @@ function InstitutionCard({
       <div className="flex flex-wrap gap-x-4 gap-y-1 mb-3 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1">
           <MapPin className="w-3.5 h-3.5 text-secondary shrink-0" />
-          {inst.city}, {inst.state}
+          {[inst.city, inst.state].filter(Boolean).join(", ")}
         </span>
-        <span className="inline-flex items-center gap-1">
-          <Calendar className="w-3.5 h-3.5 shrink-0" />
-          Est. {inst.established}
-        </span>
-      </div>
-
-      <p className="text-xs text-muted-foreground leading-relaxed mb-4 line-clamp-3">
-        {inst.description}
-      </p>
-
-      {/* Courses preview */}
-      <div className="flex flex-wrap gap-1.5 mb-4">
-        {inst.courses.slice(0, 4).map((c) => (
-          <span
-            key={c}
-            className="text-[11px] px-2 py-0.5 rounded-md bg-muted text-foreground/80 border border-border/60 inline-flex items-center gap-1"
-          >
-            <BookOpen className="w-2.5 h-2.5 opacity-60" />
-            {c}
-          </span>
-        ))}
-        {inst.courses.length > 4 && (
-          <span className="text-[11px] px-2 py-0.5 rounded-md bg-muted text-muted-foreground">
-            +{inst.courses.length - 4} more
+        {typeof inst.established === "number" && inst.established > 0 && (
+          <span className="inline-flex items-center gap-1">
+            <Calendar className="w-3.5 h-3.5 shrink-0" />
+            Est. {inst.established}
           </span>
         )}
       </div>
+
+      {inst.description && (
+        <p className="text-xs text-muted-foreground leading-relaxed mb-4 line-clamp-3">
+          {inst.description}
+        </p>
+      )}
+
+      {/* Courses preview */}
+      {inst.courses && inst.courses.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mb-4">
+          {inst.courses.slice(0, 4).map((c) => (
+            <span
+              key={c}
+              className="text-[11px] px-2 py-0.5 rounded-md bg-muted text-foreground/80 border border-border/60 inline-flex items-center gap-1"
+            >
+              <BookOpen className="w-2.5 h-2.5 opacity-60" />
+              {c}
+            </span>
+          ))}
+          {inst.courses.length > 4 && (
+            <span className="text-[11px] px-2 py-0.5 rounded-md bg-muted text-muted-foreground">
+              +{inst.courses.length - 4} more
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Footer actions */}
       <div className="flex items-center justify-between gap-2 pt-3 border-t border-border mt-auto">
@@ -322,10 +331,10 @@ export default function Institutions() {
 
           {/* Live KPI strip */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-7 max-w-4xl">
-            <KpiPill label="Institutions" value={meta?.total ?? 406} />
-            <KpiPill label="States & UTs" value={meta?.statesCount ?? 33} />
-            <KpiPill label="NAAC A++ / A+" value={meta?.accreditedTopCount ?? 0} />
-            <KpiPill label="NIRF Ranked" value={meta?.nirfRankedCount ?? 0} />
+            <KpiPill label="Institutions" value={meta?.total} />
+            <KpiPill label="States & UTs" value={meta?.statesCount} />
+            <KpiPill label="NAAC A++ / A+" value={meta?.accreditedTopCount} />
+            <KpiPill label="NIRF Ranked" value={meta?.nirfRankedCount} />
           </div>
 
           {/* Primary Search Box */}
@@ -592,17 +601,31 @@ export default function Institutions() {
 
         {/* Source attribution */}
         <p className="text-xs text-muted-foreground text-center mt-12 pt-6 border-t border-border">
-          Sources: Ministry of Education (MoE), UGC, NIRF, NAAC, and verified institutional directories. For current admissions, fees, cutoffs, and accreditation status, always verify directly on the institution&apos;s official website.
+          Data source:{" "}
+          {meta?.source === "aishe-postgres" ? (
+            <>
+              AISHE Directory (Ministry of Education / open-source mirror)
+              {meta.surveyYear ? ` · Survey ${meta.surveyYear}` : ""}
+              {meta.lastImportedAt
+                ? ` · Imported ${new Date(meta.lastImportedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`
+                : ""}
+            </>
+          ) : (
+            <>Curated verified directory (MoE, UGC, NIRF, NAAC)</>
+          )}
+          . For current admissions, fees, cutoffs, and accreditation status, always verify directly on the institution&apos;s official website.
         </p>
       </div>
     </div>
   );
 }
 
-function KpiPill({ label, value }: { label: string; value: number }) {
+function KpiPill({ label, value }: { label: string; value?: number }) {
   return (
     <div className="rounded-xl bg-white/10 border border-white/15 px-4 py-3 backdrop-blur-xs">
-      <span className="block font-serif text-2xl font-bold text-secondary tabular-nums">{value}</span>
+      <span className="block font-serif text-2xl font-bold text-secondary tabular-nums">
+        {typeof value === "number" ? value.toLocaleString("en-IN") : "—"}
+      </span>
       <span className="text-[11px] uppercase tracking-wider text-primary-foreground/75 font-medium">{label}</span>
     </div>
   );

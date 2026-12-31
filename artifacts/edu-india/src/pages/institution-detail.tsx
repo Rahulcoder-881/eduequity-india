@@ -119,7 +119,9 @@ export default function InstitutionDetail() {
   const { institution: inst, acceptedExams, relatedInstitutions } = data;
   const officialHref = safeExternalUrl(inst.website);
   const saved = isSaved(inst.id);
-  const yearsOld = Math.max(0, new Date().getFullYear() - inst.established);
+  const hasEstablished = typeof inst.established === "number" && inst.established > 0;
+  const yearsOld = hasEstablished ? Math.max(0, new Date().getFullYear() - inst.established) : 0;
+  const locationLabel = [inst.city, inst.state].filter(Boolean).join(", ");
   const typeLabel = INSTITUTION_TYPE_LABELS[inst.type] ?? inst.type;
 
   return (
@@ -169,19 +171,25 @@ export default function InstitutionDetail() {
               </h1>
 
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm text-primary-foreground/80">
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="w-4 h-4 text-secondary shrink-0" />
-                  {inst.city}, {inst.state}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-secondary shrink-0" />
-                  Established {inst.established}
-                  {yearsOld > 0 && <span className="text-primary-foreground/60">({yearsOld} yrs)</span>}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <Building2 className="w-4 h-4 text-secondary shrink-0" />
-                  {inst.affiliation}
-                </span>
+                {locationLabel && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <MapPin className="w-4 h-4 text-secondary shrink-0" />
+                    {locationLabel}
+                  </span>
+                )}
+                {hasEstablished && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Calendar className="w-4 h-4 text-secondary shrink-0" />
+                    Established {inst.established}
+                    {yearsOld > 0 && <span className="text-primary-foreground/60">({yearsOld} yrs)</span>}
+                  </span>
+                )}
+                {inst.affiliation && (
+                  <span className="inline-flex items-center gap-1.5">
+                    <Building2 className="w-4 h-4 text-secondary shrink-0" />
+                    {inst.affiliation}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -236,39 +244,45 @@ export default function InstitutionDetail() {
           <div className="lg:col-span-2 bg-card border border-border rounded-2xl p-6 shadow-xs space-y-5">
             <div>
               <h2 className="font-serif text-xl font-bold text-foreground mb-2">About {inst.shortName ?? inst.name}</h2>
-              <p className="text-sm text-muted-foreground leading-relaxed">{inst.description}</p>
+              <p className="text-sm text-muted-foreground leading-relaxed">
+                {inst.description || "Detailed description is not listed yet for this institution."}
+              </p>
             </div>
 
-            <div className="pt-4 border-t border-border">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-foreground mb-3 flex items-center gap-1.5">
-                <BookOpen className="w-3.5 h-3.5 text-secondary" />
-                Courses &amp; Programmes Offered ({inst.courses.length})
-              </h3>
-              <div className="flex flex-wrap gap-2">
-                {inst.courses.map((course) => (
-                  <Link
-                    key={course}
-                    href={`/colleges?q=${encodeURIComponent(course)}`}
-                    className="px-3 py-1.5 rounded-lg bg-muted border border-border text-xs font-medium text-foreground hover:border-primary/40 hover:text-primary transition-colors"
-                  >
-                    {course}
-                  </Link>
-                ))}
+            {inst.courses && inst.courses.length > 0 && (
+              <div className="pt-4 border-t border-border">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-foreground mb-3 flex items-center gap-1.5">
+                  <BookOpen className="w-3.5 h-3.5 text-secondary" />
+                  Courses &amp; Programmes Offered ({inst.courses.length})
+                </h3>
+                <div className="flex flex-wrap gap-2">
+                  {inst.courses.map((course) => (
+                    <Link
+                      key={course}
+                      href={`/colleges?q=${encodeURIComponent(course)}`}
+                      className="px-3 py-1.5 rounded-lg bg-muted border border-border text-xs font-medium text-foreground hover:border-primary/40 hover:text-primary transition-colors"
+                    >
+                      {course}
+                    </Link>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           <aside className="bg-card border border-border rounded-2xl p-6 shadow-xs h-fit">
             <h2 className="font-serif text-lg font-bold text-foreground mb-4">Quick Facts</h2>
             <dl className="divide-y divide-border text-sm">
               <FactRow label="Category" value={typeLabel} />
-              <FactRow label="Location" value={`${inst.city}, ${inst.state}`} />
-              <FactRow label="Established" value={String(inst.established)} />
-              <FactRow label="Affiliation" value={inst.affiliation} />
-              <FactRow label="UGC Status" value={inst.ugcRecognized ? "Recognized" : "Autonomous / Statutory"} />
+              <FactRow label="Location" value={locationLabel || "Not listed"} />
+              <FactRow label="Established" value={hasEstablished ? String(inst.established) : "Not listed"} />
+              <FactRow label="Affiliation" value={inst.affiliation || "Not listed"} />
+              <FactRow label="UGC Status" value={inst.ugcRecognized ? "Recognized" : "Not listed"} />
               <FactRow label="NAAC Grade" value={inst.naacGrade ?? "Not listed"} />
               <FactRow label="NIRF Rank" value={inst.nirfRank ? `#${inst.nirfRank}` : "Not listed"} />
-              <FactRow label="Listed Courses" value={String(inst.courses.length)} />
+              {inst.courses && inst.courses.length > 0 && (
+                <FactRow label="Listed Courses" value={String(inst.courses.length)} />
+              )}
             </dl>
           </aside>
         </div>

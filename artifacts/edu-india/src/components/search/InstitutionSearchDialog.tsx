@@ -110,8 +110,10 @@ export function InstitutionSearchDialog({ open, onOpenChange }: Props) {
         <div className="flex items-center justify-between px-4 py-3 border-t border-border bg-muted/40">
           <span className="text-xs text-muted-foreground">
             {debouncedQuery
-              ? `${totalCount} matching institutions`
-              : `${totalCount || 406} institutions total`}
+              ? `${totalCount.toLocaleString("en-IN")} matching institutions`
+              : totalCount > 0
+                ? `${totalCount.toLocaleString("en-IN")} institutions total`
+                : "Search directory"}
           </span>
           <button
             onClick={handleViewAll}
@@ -158,9 +160,12 @@ function ResultRow({ inst, onClose }: { inst: Institution; onClose: () => void }
               {INSTITUTION_TYPE_LABELS[inst.type] ?? inst.type}
             </span>
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
-              <MapPin className="w-3 h-3" />{inst.city}, {inst.state}
+              <MapPin className="w-3 h-3" />
+              {[inst.city, inst.state].filter(Boolean).join(", ")}
             </span>
-            <span className="text-xs text-muted-foreground">Est. {inst.established}</span>
+            {typeof inst.established === "number" && inst.established > 0 && (
+              <span className="text-xs text-muted-foreground">Est. {inst.established}</span>
+            )}
           </div>
         </div>
       </Link>

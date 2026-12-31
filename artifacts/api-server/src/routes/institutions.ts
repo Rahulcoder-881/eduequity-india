@@ -1,8 +1,15 @@
 import { Router, type IRouter } from "express";
 import { ListInstitutionsResponse } from "@workspace/api-zod";
 import { validatedExams } from "./exams";
+import {
+  SEARCH_ALIASES,
+  queryInstitutionsDb,
+  getInstitutionsMetaDb,
+  getInstitutionByIdDb,
+} from "../lib/institutions-db";
 
 const router: IRouter = Router();
+const hasDatabase = () => Boolean(process.env.DATABASE_URL?.trim());
 
 const institutions = [
   // ═══════════════════════════════════════════════════════════════
@@ -519,22 +526,6 @@ export const validatedInstitutions = ListInstitutionsResponse.parse(institutions
 const institutionsById = new Map(validatedInstitutions.map((inst) => [inst.id, inst]));
 
 // Precomputed search index string with common Indian degree/branch aliases
-const SEARCH_ALIASES: Record<string, string[]> = {
-  cse: ["computer science", "computer engineering"],
-  ece: ["electronics", "communication"],
-  eee: ["electrical", "electronics"],
-  it: ["information technology"],
-  ai: ["artificial intelligence", "machine learning"],
-  ml: ["machine learning"],
-  btech: ["b.tech", "be "],
-  mtech: ["m.tech", "me "],
-  llb: ["law", "nlu"],
-  mbbs: ["medical", "aiims"],
-  mba: ["management", "iim"],
-  barch: ["b.arch", "architecture"],
-  bdes: ["b.des", "design"],
-};
-
 const searchIndex = validatedInstitutions.map((inst) => ({
   inst,
   haystack: [
@@ -583,57 +574,101 @@ const institutionsMeta = {
   naacGrades: Array.from(naacCountMap.entries())
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([grade, count]) => ({ grade, count })),
+  source: "curated",
+  surveyYear: null,
+  lastImportedAt: null,
 };
 
-router.get("/institutions/meta", (_req, res): void => {
+router.get("/institutions/meta", async (_req, res, next): Promise<void> => {
+  if (hasDatabase()) {
+    try {
+      const meta = await getInstitutionsMetaDb();
+      res.json(meta);
+      return;
+    } catch (err) {
+      next(err);
+      return;
+    }
+  }
   res.json(institutionsMeta);
 });
 
-router.get("/institutions", (req, res): void => {
-  const { q, type, state, naac, nirfOnly, sort, ids, page, limit } = req.query;
+const DEFAULT_PAGE_SIZE = 18;
+const MAX_PAGE_SIZE = 100;
 
-  const hasFilter =
-    (typeof q === "string" && q.trim().length > 0) ||
-    (typeof type === "string" && type !== "all" && type.trim().length > 0) ||
-    (typeof state === "string" && state !== "all" && state.trim().length > 0) ||
-    (typeof naac === "string" && naac !== "all" && naac.trim().length > 0) ||
-    nirfOnly === "true" ||
-    (typeof sort === "string" && sort.trim().length > 0) ||
-    typeof ids === "string" ||
-    typeof page === "string" ||
-    typeof limit === "string";
+router.get("/institutions", async (req, res, next): Promise<void> => {
+  const { q, type, state, naac, management, nirfOnly, sort, ids, page, limit } = req.query;
 
-  if (!hasFilter) {
-    res.json(validatedInstitutions);
+  // Input validation
+  if (typeof type === "string" && type.length > 50) {
+    res.status(400).json({ error: "Invalid type filter." });
     return;
+  }
+  if (typeof state === "string" && state.length > 80) {
+    res.status(400).json({ error: "Invalid state filter." });
+    return;
+  }
+  if (typeof management === "string" && management.length > 80) {
+    res.status(400).json({ error: "Invalid management filter." });
+    return;
+  }
+  if (typeof q === "string" && q.length > 200) {
+    res.status(400).json({ error: "Search query cannot exceed 200 characters." });
+    return;
+  }
+
+  // Always paginate: default 18, max 100 (even with no filters)
+  const parsedLimit =
+    typeof limit === "string"
+      ? Math.min(Math.max(Number.parseInt(limit, 10) || DEFAULT_PAGE_SIZE, 1), MAX_PAGE_SIZE)
+      : DEFAULT_PAGE_SIZE;
+  const parsedPage =
+    typeof page === "string" ? Math.max(Number.parseInt(page, 10) || 1, 1) : 1;
+
+  const idList =
+    typeof ids === "string"
+      ? ids
+          .split(",")
+          .map((id) => id.trim())
+          .filter(Boolean)
+          .slice(0, MAX_PAGE_SIZE)
+      : undefined;
+
+  if (hasDatabase()) {
+    try {
+      const result = await queryInstitutionsDb({
+        q: typeof q === "string" ? q : undefined,
+        type: typeof type === "string" ? type : undefined,
+        state: typeof state === "string" ? state : undefined,
+        management: typeof management === "string" ? management : undefined,
+        naac: typeof naac === "string" ? naac : undefined,
+        nirfOnly: nirfOnly === "true",
+        ids: idList,
+        sort: typeof sort === "string" ? sort : "relevance",
+        page: parsedPage,
+        limit: parsedLimit,
+      });
+      res.setHeader("X-Total-Count", String(result.total));
+      res.json(result.items);
+      return;
+    } catch (err) {
+      next(err);
+      return;
+    }
   }
 
   let matched = searchIndex;
 
-  if (typeof ids === "string") {
-    const idSet = new Set(
-      ids
-        .split(",")
-        .map((id) => id.trim())
-        .filter(Boolean)
-        .slice(0, 100),
-    );
+  if (idList) {
+    const idSet = new Set(idList);
     matched = matched.filter(({ inst }) => idSet.has(inst.id));
   }
 
   if (typeof type === "string" && type !== "all" && type.trim().length > 0) {
-    if (type.length > 50) {
-      res.status(400).json({ error: "Invalid type filter." });
-      return;
-    }
     matched = matched.filter(({ inst }) => inst.type === type);
   }
 
   if (typeof state === "string" && state !== "all" && state.trim().length > 0) {
-    if (state.length > 80) {
-      res.status(400).json({ error: "Invalid state filter." });
-      return;
-    }
     matched = matched.filter(({ inst }) => inst.state === state);
   }
 
@@ -653,10 +688,6 @@ router.get("/institutions", (req, res): void => {
 
   let tokens: string[] = [];
   if (typeof q === "string" && q.trim().length > 0) {
-    if (q.length > 200) {
-      res.status(400).json({ error: "Search query cannot exceed 200 characters." });
-      return;
-    }
     tokens = q
       .trim()
       .toLowerCase()
@@ -706,8 +737,6 @@ router.get("/institutions", (req, res): void => {
   }
 
   const total = items.length;
-  const parsedLimit = typeof limit === "string" ? Math.min(Math.max(Number.parseInt(limit, 10) || 18, 1), 100) : total;
-  const parsedPage = typeof page === "string" ? Math.max(Number.parseInt(page, 10) || 1, 1) : 1;
   const start = (parsedPage - 1) * parsedLimit;
   const pageItems = items.slice(start, start + parsedLimit);
 
@@ -715,11 +744,33 @@ router.get("/institutions", (req, res): void => {
   res.json(pageItems);
 });
 
-router.get("/institutions/:id", (req, res): void => {
+router.get("/institutions/:id", async (req, res, next): Promise<void> => {
   const id = req.params.id?.trim();
   if (!id || id.length > 100) {
     res.status(400).json({ error: "Invalid institution ID." });
     return;
+  }
+
+  if (hasDatabase()) {
+    try {
+      const dbResult = await getInstitutionByIdDb(id);
+      if (!dbResult) {
+        res.status(404).json({ error: "Institution not found." });
+        return;
+      }
+      const acceptedExams = validatedExams.filter((exam) =>
+        exam.eligibleInstitutionTypes.includes(dbResult.institution.type),
+      );
+      res.json({
+        institution: dbResult.institution,
+        acceptedExams,
+        relatedInstitutions: dbResult.related,
+      });
+      return;
+    } catch (err) {
+      next(err);
+      return;
+    }
   }
 
   const institution = institutionsById.get(id);
