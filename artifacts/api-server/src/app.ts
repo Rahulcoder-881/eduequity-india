@@ -13,7 +13,7 @@ const isProduction = process.env.NODE_ENV === "production";
 
 app.disable("x-powered-by");
 
-// Only trust proxy headers when explicitly configured (prevents IP spoofing of rate limits)
+// Only trust proxy headers when explicitly configured (or 1 hop on Vercel's edge proxy)
 const rawTrustProxy = process.env.TRUST_PROXY?.trim();
 if (rawTrustProxy) {
   if (rawTrustProxy === "true") {
@@ -21,6 +21,8 @@ if (rawTrustProxy) {
   } else if (/^\d+$/.test(rawTrustProxy)) {
     app.set("trust proxy", Number(rawTrustProxy));
   }
+} else if (process.env.VERCEL === "1") {
+  app.set("trust proxy", 1);
 }
 
 const DEFAULT_DEV_ORIGINS = [
