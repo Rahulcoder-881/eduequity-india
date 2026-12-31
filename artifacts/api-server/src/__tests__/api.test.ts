@@ -89,11 +89,47 @@ describe("API Server integration & security", () => {
     assert.equal(body.length, 5);
   });
 
-  test("GET /api/institutions without filters returns full 407 list", async () => {
+  test("GET /api/institutions without filters returns full 406 verified list", async () => {
     const res = await fetch(`${baseUrl}/api/institutions`);
     assert.equal(res.status, 200);
-    const body = (await res.json()) as unknown[];
-    assert.equal(body.length, 407);
+    const body = (await res.json()) as { id: string; website: string; affiliation: string; state: string }[];
+    assert.equal(body.length, 406);
+    assert.equal(new Set(body.map((i) => i.id)).size, 406);
+    assert.equal(new Set(body.map((i) => i.website)).size, 406);
+    assert.equal(body.some((i) => i.affiliation.startsWith("MHRD")), false);
+    const nios = body.find((i) => i.id === "nios");
+    assert.equal(nios?.state, "Uttar Pradesh");
+  });
+
+  test("GET /api/institutions/meta and multi-token search/sort work", async () => {
+    const metaRes = await fetch(`${baseUrl}/api/institutions/meta`);
+    assert.equal(metaRes.status, 200);
+    const meta = (await metaRes.json()) as { total: number; statesCount: number; nirfRankedCount: number };
+    assert.equal(meta.total, 406);
+    assert.ok(meta.statesCount >= 30);
+    assert.ok(meta.nirfRankedCount > 0);
+
+    const searchRes = await fetch(`${baseUrl}/api/institutions?q=IIT+Madras&sort=nirf&limit=5`);
+    assert.equal(searchRes.status, 200);
+    const results = (await searchRes.json()) as { id: string }[];
+    assert.ok(results.length >= 1);
+    assert.equal(results[0].id, "iit-madras");
+  });
+
+  test("GET /api/institutions/:id returns profile with acceptedExams and relatedInstitutions", async () => {
+    const res = await fetch(`${baseUrl}/api/institutions/iit-madras`);
+    assert.equal(res.status, 200);
+    const data = (await res.json()) as {
+      institution: { id: string };
+      acceptedExams: { id: string }[];
+      relatedInstitutions: { id: string }[];
+    };
+    assert.equal(data.institution.id, "iit-madras");
+    assert.ok(data.acceptedExams.some((e) => e.id === "jee-advanced"));
+    assert.ok(data.relatedInstitutions.length > 0);
+
+    const miss = await fetch(`${baseUrl}/api/institutions/does-not-exist`);
+    assert.equal(miss.status, 404);
   });
 
   test("GET /api/case-studies and /api/case-studies/:id work and validate ID", async () => {

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from "react";
-import { useLocation } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import type { Institution } from "@workspace/api-client-react";
@@ -111,7 +111,7 @@ export function InstitutionSearchDialog({ open, onOpenChange }: Props) {
           <span className="text-xs text-muted-foreground">
             {debouncedQuery
               ? `${totalCount} matching institutions`
-              : `${totalCount || 407} institutions total`}
+              : `${totalCount || 406} institutions total`}
           </span>
           <button
             onClick={handleViewAll}
@@ -126,40 +126,55 @@ export function InstitutionSearchDialog({ open, onOpenChange }: Props) {
 }
 
 function ResultRow({ inst, onClose }: { inst: Institution; onClose: () => void }) {
-  const href = safeExternalUrl(inst.website);
+  const officialHref = safeExternalUrl(inst.website);
   return (
-    <a
-      href={href ?? "#"}
-      target={href ? "_blank" : undefined}
-      rel={href ? "noopener noreferrer" : undefined}
-      onClick={onClose}
-      className="flex items-start gap-3 px-4 py-3 hover:bg-muted/50 focus-visible:bg-muted/60 focus-visible:outline-none transition-colors group"
-    >
-      <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
-        <GraduationCap className="w-4 h-4" />
-      </div>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className="font-semibold text-sm text-foreground group-hover:text-primary transition-colors truncate">
-            {inst.shortName ? `${inst.shortName} — ` : ""}{inst.name}
-          </span>
-          {inst.naacGrade && (
-            <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full shrink-0">
-              NAAC {inst.naacGrade}
+    <div className="flex items-start gap-3 px-4 py-3 hover:bg-muted/50 transition-colors group">
+      <Link
+        href={`/colleges/${encodeURIComponent(inst.id)}`}
+        onClick={onClose}
+        className="flex items-start gap-3 flex-1 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
+      >
+        <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
+          <GraduationCap className="w-4 h-4" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-semibold text-sm text-foreground group-hover:text-primary transition-colors truncate">
+              {inst.shortName ? `${inst.shortName} — ` : ""}{inst.name}
             </span>
-          )}
+            {inst.naacGrade && (
+              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full shrink-0">
+                NAAC {inst.naacGrade}
+              </span>
+            )}
+            {inst.nirfRank && (
+              <span className="text-[11px] font-mono font-semibold text-primary bg-primary/5 border border-primary/20 px-1.5 py-0.5 rounded-full shrink-0">
+                NIRF #{inst.nirfRank}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-3 mt-0.5 flex-wrap">
+            <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${INSTITUTION_TYPE_COLORS[inst.type] ?? INSTITUTION_TYPE_COLORS.other}`}>
+              {INSTITUTION_TYPE_LABELS[inst.type] ?? inst.type}
+            </span>
+            <span className="flex items-center gap-1 text-xs text-muted-foreground">
+              <MapPin className="w-3 h-3" />{inst.city}, {inst.state}
+            </span>
+            <span className="text-xs text-muted-foreground">Est. {inst.established}</span>
+          </div>
         </div>
-        <div className="flex items-center gap-3 mt-0.5">
-          <span className={`text-xs font-medium px-2 py-0.5 rounded-full border ${INSTITUTION_TYPE_COLORS[inst.type] ?? INSTITUTION_TYPE_COLORS.other}`}>
-            {INSTITUTION_TYPE_LABELS[inst.type] ?? inst.type}
-          </span>
-          <span className="flex items-center gap-1 text-xs text-muted-foreground">
-            <MapPin className="w-3 h-3" />{inst.city}, {inst.state}
-          </span>
-          <span className="text-xs text-muted-foreground">Est. {inst.established}</span>
-        </div>
-      </div>
-      <ExternalLink className="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-1 opacity-0 group-hover:opacity-100 transition-opacity" />
-    </a>
+      </Link>
+      {officialHref && (
+        <a
+          href={officialHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Open ${inst.name} official website`}
+          className="p-1.5 rounded-md text-muted-foreground hover:text-primary hover:bg-muted shrink-0 mt-0.5 transition-colors"
+        >
+          <ExternalLink className="w-3.5 h-3.5" />
+        </a>
+      )}
+    </div>
   );
 }

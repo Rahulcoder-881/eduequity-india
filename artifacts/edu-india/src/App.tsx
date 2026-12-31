@@ -20,6 +20,7 @@ const GetInvolved = lazy(() => import("@/pages/get-involved"));
 const PolicyRecommendations = lazy(() => import("@/pages/policy-recommendations"));
 const IndiaMap = lazy(() => import("@/pages/india-map"));
 const Institutions = lazy(() => import("@/pages/institutions"));
+const InstitutionDetail = lazy(() => import("@/pages/institution-detail"));
 const Exams = lazy(() => import("@/pages/exams"));
 const Research = lazy(() => import("@/pages/research"));
 const NotFound = lazy(() => import("@/pages/not-found"));
@@ -68,6 +69,8 @@ function Router() {
               <Route path="/policy" component={PolicyRecommendations} />
               <Route path="/state-map" component={IndiaMap} />
               <Route path="/india-map" component={IndiaMap} />
+              <Route path="/colleges/:id" component={InstitutionDetail} />
+              <Route path="/institutions/:id" component={InstitutionDetail} />
               <Route path="/colleges" component={Institutions} />
               <Route path="/institutions" component={Institutions} />
               <Route path="/exams" component={Exams} />
