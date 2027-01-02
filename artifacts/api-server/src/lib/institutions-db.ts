@@ -138,6 +138,32 @@ function mapRowToApi(row: InstitutionRow): ApiInstitution {
   };
 }
 
+const QUERY_CACHE_TTL_MS = 2 * 60 * 1000;
+const QUERY_CACHE_MAX = 200;
+const queryCache = new Map<string, { expiresAt: number; value: { items: ApiInstitution[]; total: number } }>();
+
+function getCachedQuery(key: string) {
+  const entry = queryCache.get(key);
+  if (!entry) return undefined;
+  if (Date.now() >= entry.expiresAt) {
+    queryCache.delete(key);
+    return undefined;
+  }
+  return entry.value;
+}
+
+function setCachedQuery(key: string, value: { items: ApiInstitution[]; total: number }) {
+  if (queryCache.size >= QUERY_CACHE_MAX) {
+    const oldest = queryCache.keys().next().value;
+    if (oldest) queryCache.delete(oldest);
+  }
+  queryCache.set(key, { expiresAt: Date.now() + QUERY_CACHE_TTL_MS, value });
+}
+
+function escapeLikePattern(value: string): string {
+  return value.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_");
+}
+
 function buildSearchCondition(rawQuery: string): SQL | undefined {
   const tokens = rawQuery
     .trim()
@@ -152,7 +178,7 @@ function buildSearchCondition(rawQuery: string): SQL | undefined {
     const terms = [tok, ...(SEARCH_ALIASES[tok.replace(/\./g, "")] ?? [])];
     const orClauses: SQL[] = [];
     for (const term of terms) {
-      const pattern = `%${term}%`;
+      const pattern = `%${escapeLikePattern(term)}%`;
       orClauses.push(
         ilike(institutions.aisheName, pattern),
         ilike(institutions.curatedName, pattern),
@@ -178,6 +204,21 @@ export async function queryInstitutionsDb(params: InstitutionQueryParams): Promi
   items: ApiInstitution[];
   total: number;
 }> {
+  const cacheKey = JSON.stringify({
+    q: params.q?.trim().toLowerCase() ?? "",
+    t: params.type ?? "all",
+    s: params.state ?? "all",
+    m: params.management ?? "all",
+    n: params.naac ?? "all",
+    nirf: Boolean(params.nirfOnly),
+    ids: params.ids ? [...params.ids].sort().join(",") : "",
+    sort: params.sort ?? "relevance",
+    p: params.page,
+    l: params.limit,
+  });
+  const cached = getCachedQuery(cacheKey);
+  if (cached) return cached;
+
   const db = getDb();
   const conditions: SQL[] = [];
 
@@ -270,10 +311,12 @@ export async function queryInstitutionsDb(params: InstitutionQueryParams): Promi
     db.select({ value: count() }).from(institutions).where(whereClause),
   ]);
 
-  return {
+  const result = {
     items: rows.map(mapRowToApi),
     total: Number(totalRows[0]?.value ?? 0),
   };
+  setCachedQuery(cacheKey, result);
+  return result;
 }
 
 let metaCache: { expiresAt: number; payload: unknown } | null = null;
