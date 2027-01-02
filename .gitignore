@@ -56,3 +56,4 @@ Thumbs.db
 *.key
 *.cert
 .vercel
+.neon

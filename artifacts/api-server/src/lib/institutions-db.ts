@@ -21,6 +21,13 @@ import {
 import { getDb, institutions, type InstitutionRow } from "@workspace/db";
 
 export const SEARCH_ALIASES: Record<string, string[]> = {
+  iit: ["indian institute of technology"],
+  nit: ["national institute of technology"],
+  iim: ["indian institute of management"],
+  iiit: ["indian institute of information technology"],
+  aiims: ["all india institute of medical sciences"],
+  nlu: ["national law university"],
+  iiser: ["indian institute of science education and research"],
   cse: ["computer science", "computer engineering"],
   ece: ["electronics", "communication"],
   eee: ["electrical", "electronics"],
