@@ -1,6 +1,10 @@
 export const INSTITUTION_TYPE_LABELS: Record<string, string> = {
   "central-university": "Central University",
   "state-university": "State University",
+  university: "University",
+  college: "College",
+  standalone: "Standalone Institute",
+  rnd_institute: "R&D Institute",
   iit: "IIT",
   nit: "NIT",
   iim: "IIM",
@@ -29,11 +33,19 @@ export const INSTITUTION_TYPE_COLORS: Record<string, string> = {
   "du-college": "bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-800",
   "mu-college": "bg-violet-100 text-violet-800 border-violet-200 dark:bg-violet-950/60 dark:text-violet-200 dark:border-violet-800",
   "sppu-college": "bg-lime-100 text-lime-800 border-lime-200 dark:bg-lime-950/60 dark:text-lime-200 dark:border-lime-800",
+  university: "bg-sky-100 text-sky-800 border-sky-200 dark:bg-sky-950/60 dark:text-sky-200 dark:border-sky-800",
+  college: "bg-slate-100 text-slate-800 border-slate-200 dark:bg-slate-900/60 dark:text-slate-200 dark:border-slate-700",
+  standalone: "bg-zinc-100 text-zinc-800 border-zinc-200 dark:bg-zinc-900/60 dark:text-zinc-200 dark:border-zinc-700",
+  rnd_institute: "bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200 dark:bg-fuchsia-950/60 dark:text-fuchsia-200 dark:border-fuchsia-800",
   other: "bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:border-gray-700",
 };
 
 export const INSTITUTION_TYPE_FILTER_GROUPS = [
   { key: "all", label: "All Institutions" },
+  { key: "college", label: "Colleges" },
+  { key: "university", label: "Universities" },
+  { key: "standalone", label: "Standalone Institutes" },
+  { key: "rnd_institute", label: "R&D Institutes" },
   { key: "iit", label: "IITs" },
   { key: "nit", label: "NITs" },
   { key: "iim", label: "IIMs" },

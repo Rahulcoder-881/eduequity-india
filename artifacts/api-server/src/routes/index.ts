@@ -46,7 +46,7 @@ router.use(donateRouter);
 // Public read-only reference datasets
 router.use(staticCache(ONE_HOUR), statsRouter);
 router.use(staticCache(ONE_DAY), stateStatsRouter);
-router.use(staticCache(ONE_DAY), institutionsRouter);
+router.use(staticCache(60, 300), institutionsRouter);
 router.use(staticCache(ONE_DAY), examsRouter);
 router.use(staticCache(ONE_DAY), barriersRouter);
 router.use(staticCache(ONE_DAY), interventionsRouter);
