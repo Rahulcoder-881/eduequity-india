@@ -79,6 +79,20 @@ export interface ApiInstitution {
   aisheCategory?: string | null;
 }
 
+function normalizeExternalWebsite(raw: string | null | undefined): string | undefined {
+  if (!raw) return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed) return undefined;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  // Reject any other explicit scheme (javascript:, data:, mailto:, etc.)
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return undefined;
+  // Accept bare hostnames (e.g. "www.aktmcet.in", "akrdtrust.org/about")
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i.test(trimmed)) {
+    return `https://${trimmed}`;
+  }
+  return undefined;
+}
+
 function mapRowToApi(row: InstitutionRow): ApiInstitution {
   const name = row.curatedName ?? row.aisheName ?? "";
   const state = row.curatedState ?? row.aisheState ?? "";
@@ -108,7 +122,7 @@ function mapRowToApi(row: InstitutionRow): ApiInstitution {
     state,
     city,
     established: row.curatedEstablished ?? row.aisheEstablished ?? undefined,
-    website: row.curatedWebsite ?? row.aisheWebsite ?? undefined,
+    website: normalizeExternalWebsite(row.curatedWebsite ?? row.aisheWebsite),
     naacGrade: row.naacGrade ?? undefined,
     nirfRank: row.nirfRank ?? undefined,
     affiliation,
