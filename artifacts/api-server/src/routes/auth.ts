@@ -1,5 +1,7 @@
-import { Router, type IRouter, type Request, type Response } from "express";
+import { Router, type IRouter, type Request, type Response, type NextFunction } from "express";
 import crypto from "node:crypto";
+import { and, eq, gt, lt } from "drizzle-orm";
+import { getDb, users as usersTable, sessions as sessionsTable } from "@workspace/db";
 import { sanitizeSingleLineText, sanitizeEmail } from "../lib/sanitize";
 
 const router: IRouter = Router();
@@ -34,6 +36,7 @@ interface SessionRecord {
 const isProduction = process.env.NODE_ENV === "production";
 const demoAccountsEnabled =
   !isProduction || process.env.ENABLE_DEMO_ACCOUNTS === "true";
+const hasDatabase = () => Boolean(process.env.DATABASE_URL?.trim());
 
 const SESSION_COOKIE_NAME = "eduequity_session";
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -45,7 +48,7 @@ const MAX_USERS = 10_000;
 const MAX_SESSIONS = 10_000;
 const SESSION_CLEANUP_INTERVAL_MS = 15 * 60 * 1000;
 
-// In-memory user and session stores (session tokens are stored as SHA-256 digests)
+// In-memory fallback stores (used only when DATABASE_URL is not set, e.g. unit tests)
 const usersByEmail = new Map<string, UserRecord>();
 const usersById = new Map<string, UserRecord>();
 const sessionsByTokenHash = new Map<string, SessionRecord>();
@@ -84,6 +87,19 @@ function toPublicUser(user: UserRecord): PublicUser {
   };
 }
 
+function mapDbUser(row: typeof usersTable.$inferSelect): UserRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    passwordHash: Buffer.from(row.passwordHash, "hex"),
+    salt: row.salt,
+    role: row.role as UserRole,
+    organization: row.organization ?? undefined,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
 function pruneExpiredSessions(now = Date.now()): void {
   for (const [tokenHash, session] of sessionsByTokenHash.entries()) {
     if (session.expiresAt < now) {
@@ -94,11 +110,30 @@ function pruneExpiredSessions(now = Date.now()): void {
 
 const cleanupTimer = setInterval(() => {
   pruneExpiredSessions();
+  if (hasDatabase()) {
+    void getDb()
+      .delete(sessionsTable)
+      .where(lt(sessionsTable.expiresAt, new Date()))
+      .catch(() => {});
+  }
 }, SESSION_CLEANUP_INTERVAL_MS);
 cleanupTimer.unref();
 
-function createSession(userId: string): string {
+async function createSession(userId: string): Promise<string> {
   const now = Date.now();
+  const expiresAt = now + TOKEN_EXPIRY_MS;
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  const tokenHash = hashToken(rawToken);
+
+  if (hasDatabase()) {
+    await getDb().insert(sessionsTable).values({
+      tokenHash,
+      userId,
+      expiresAt: new Date(expiresAt),
+    });
+    return rawToken;
+  }
+
   if (sessionsByTokenHash.size >= MAX_SESSIONS) {
     pruneExpiredSessions(now);
     if (sessionsByTokenHash.size >= MAX_SESSIONS) {
@@ -106,14 +141,57 @@ function createSession(userId: string): string {
       if (oldestKey) sessionsByTokenHash.delete(oldestKey);
     }
   }
-
-  const rawToken = crypto.randomBytes(32).toString("hex");
-  const tokenHash = hashToken(rawToken);
-  sessionsByTokenHash.set(tokenHash, {
-    userId,
-    expiresAt: now + TOKEN_EXPIRY_MS,
-  });
+  sessionsByTokenHash.set(tokenHash, { userId, expiresAt });
   return rawToken;
+}
+
+async function findUserByEmail(email: string): Promise<UserRecord | undefined> {
+  if (hasDatabase()) {
+    const [row] = await getDb()
+      .select()
+      .from(usersTable)
+      .where(eq(usersTable.email, email))
+      .limit(1);
+    return row ? mapDbUser(row) : undefined;
+  }
+  return usersByEmail.get(email);
+}
+
+async function getSessionUser(tokenHash: string): Promise<UserRecord | null> {
+  if (hasDatabase()) {
+    const rows = await getDb()
+      .select({ user: usersTable })
+      .from(sessionsTable)
+      .innerJoin(usersTable, eq(sessionsTable.userId, usersTable.id))
+      .where(
+        and(
+          eq(sessionsTable.tokenHash, tokenHash),
+          gt(sessionsTable.expiresAt, new Date()),
+        ),
+      )
+      .limit(1);
+    return rows[0]?.user ? mapDbUser(rows[0].user) : null;
+  }
+
+  const session = sessionsByTokenHash.get(tokenHash);
+  if (!session || session.expiresAt < Date.now()) {
+    if (session) sessionsByTokenHash.delete(tokenHash);
+    return null;
+  }
+  const foundUser = usersById.get(session.userId);
+  if (!foundUser) {
+    sessionsByTokenHash.delete(tokenHash);
+    return null;
+  }
+  return foundUser;
+}
+
+async function deleteSession(tokenHash: string): Promise<void> {
+  if (hasDatabase()) {
+    await getDb().delete(sessionsTable).where(eq(sessionsTable.tokenHash, tokenHash));
+    return;
+  }
+  sessionsByTokenHash.delete(tokenHash);
 }
 
 function setSessionCookie(res: Response, rawToken: string): void {
@@ -176,7 +254,7 @@ function registerUserSync(
   return user;
 }
 
-async function registerUser(
+async function createUser(
   name: string,
   email: string,
   password: string,
@@ -185,15 +263,42 @@ async function registerUser(
 ): Promise<UserRecord> {
   const salt = crypto.randomBytes(16).toString("hex");
   const passwordHash = await hashPassword(password, salt);
+  const normalizedEmail = sanitizeEmail(email);
+  const id = crypto.randomUUID();
+  const createdAt = new Date();
+
+  if (hasDatabase()) {
+    await getDb().insert(usersTable).values({
+      id,
+      name,
+      email: normalizedEmail,
+      passwordHash: passwordHash.toString("hex"),
+      salt,
+      role,
+      organization: organization ?? null,
+      createdAt,
+    });
+    return {
+      id,
+      name,
+      email: normalizedEmail,
+      passwordHash,
+      salt,
+      role,
+      organization,
+      createdAt: createdAt.toISOString(),
+    };
+  }
+
   const user: UserRecord = {
-    id: crypto.randomUUID(),
+    id,
     name,
-    email: sanitizeEmail(email),
+    email: normalizedEmail,
     passwordHash,
     salt,
     role,
     organization,
-    createdAt: new Date().toISOString(),
+    createdAt: createdAt.toISOString(),
   };
   usersByEmail.set(user.email, user);
   usersById.set(user.id, user);
@@ -237,161 +342,201 @@ if (demoAccountsEnabled) {
 }
 
 // POST /api/auth/login
-router.post("/auth/login", async (req: Request, res: Response): Promise<void> => {
-  const rawEmail = typeof req.body?.email === "string" ? req.body.email : "";
-  const rawPassword = typeof req.body?.password === "string" ? req.body.password : "";
+router.post("/auth/login", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const rawEmail = typeof req.body?.email === "string" ? req.body.email : "";
+    const rawPassword = typeof req.body?.password === "string" ? req.body.password : "";
 
-  const email = sanitizeEmail(rawEmail);
-  if (!email || !EMAIL_REGEX.test(email) || email.length > 254) {
-    res.status(400).json({ error: "Please enter a valid email address." });
-    return;
+    const email = sanitizeEmail(rawEmail);
+    if (!email || !EMAIL_REGEX.test(email) || email.length > 254) {
+      res.status(400).json({ error: "Please enter a valid email address." });
+      return;
+    }
+
+    if (!rawPassword || rawPassword.length < 6 || rawPassword.length > 128) {
+      res.status(400).json({ error: "Please enter a valid password." });
+      return;
+    }
+
+    const user = await findUserByEmail(email);
+    const computedHash = await hashPassword(rawPassword, user ? user.salt : DUMMY_SALT);
+    const passwordValid = verifyHashConstantTime(
+      computedHash,
+      user ? user.passwordHash : DUMMY_HASH,
+    );
+
+    if (!user || !passwordValid) {
+      res.status(401).json({ error: "Invalid email or password." });
+      return;
+    }
+
+    const rawToken = await createSession(user.id);
+    setSessionCookie(res, rawToken);
+
+    res.json({ user: toPublicUser(user) });
+  } catch (err) {
+    next(err);
   }
-
-  if (!rawPassword || rawPassword.length < 6 || rawPassword.length > 128) {
-    res.status(400).json({ error: "Please enter a valid password." });
-    return;
-  }
-
-  const user = usersByEmail.get(email);
-  const computedHash = await hashPassword(rawPassword, user ? user.salt : DUMMY_SALT);
-  const passwordValid = verifyHashConstantTime(
-    computedHash,
-    user ? user.passwordHash : DUMMY_HASH,
-  );
-
-  if (!user || !passwordValid) {
-    res.status(401).json({ error: "Invalid email or password." });
-    return;
-  }
-
-  const rawToken = createSession(user.id);
-  setSessionCookie(res, rawToken);
-
-  res.json({ user: toPublicUser(user) });
 });
 
 // POST /api/auth/demo (enabled only in dev or when ENABLE_DEMO_ACCOUNTS=true)
-router.post("/auth/demo", (req: Request, res: Response): void => {
-  if (!demoAccountsEnabled) {
-    res.status(403).json({ error: "Demo accounts are disabled in production." });
-    return;
+router.post("/auth/demo", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    if (!demoAccountsEnabled) {
+      res.status(403).json({ error: "Demo accounts are disabled in production." });
+      return;
+    }
+
+    const rawType = typeof req.body?.type === "string" ? req.body.type : "";
+    if (rawType !== "researcher" && rawType !== "educator" && rawType !== "student") {
+      res.status(400).json({ error: "Invalid demo profile type." });
+      return;
+    }
+
+    const user = demoUsers.get(rawType);
+    if (!user) {
+      res.status(404).json({ error: "Demo profile unavailable." });
+      return;
+    }
+
+    // Ensure demo user exists in Postgres if DB is active
+    if (hasDatabase()) {
+      await getDb()
+        .insert(usersTable)
+        .values({
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          passwordHash: user.passwordHash.toString("hex"),
+          salt: user.salt,
+          role: user.role,
+          organization: user.organization ?? null,
+          createdAt: new Date(user.createdAt),
+        })
+        .onConflictDoNothing({ target: usersTable.email });
+    }
+
+    const existing = hasDatabase() ? await findUserByEmail(user.email) : user;
+    const targetUser = existing ?? user;
+    const rawToken = await createSession(targetUser.id);
+    setSessionCookie(res, rawToken);
+
+    res.json({ user: toPublicUser(targetUser) });
+  } catch (err) {
+    next(err);
   }
-
-  const rawType = typeof req.body?.type === "string" ? req.body.type : "";
-  if (rawType !== "researcher" && rawType !== "educator" && rawType !== "student") {
-    res.status(400).json({ error: "Invalid demo profile type." });
-    return;
-  }
-
-  const user = demoUsers.get(rawType);
-  if (!user) {
-    res.status(404).json({ error: "Demo profile unavailable." });
-    return;
-  }
-
-  const rawToken = createSession(user.id);
-  setSessionCookie(res, rawToken);
-
-  res.json({ user: toPublicUser(user) });
 });
 
 // POST /api/auth/register
-router.post("/auth/register", async (req: Request, res: Response): Promise<void> => {
-  const rawName = typeof req.body?.name === "string" ? req.body.name : "";
-  const rawEmail = typeof req.body?.email === "string" ? req.body.email : "";
-  const rawPassword = typeof req.body?.password === "string" ? req.body.password : "";
-  const rawRole = typeof req.body?.role === "string" ? req.body.role : "advocate";
-  const rawOrganization = typeof req.body?.organization === "string" ? req.body.organization : "";
+router.post("/auth/register", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const rawName = typeof req.body?.name === "string" ? req.body.name : "";
+    const rawEmail = typeof req.body?.email === "string" ? req.body.email : "";
+    const rawPassword = typeof req.body?.password === "string" ? req.body.password : "";
+    const rawRole = typeof req.body?.role === "string" ? req.body.role : "advocate";
+    const rawOrganization = typeof req.body?.organization === "string" ? req.body.organization : "";
 
-  const name = sanitizeSingleLineText(rawName);
-  const email = sanitizeEmail(rawEmail);
-  const organization = sanitizeSingleLineText(rawOrganization);
+    const name = sanitizeSingleLineText(rawName);
+    const email = sanitizeEmail(rawEmail);
+    const organization = sanitizeSingleLineText(rawOrganization);
 
-  if (!name || name.length < 2 || name.length > 100) {
-    res.status(400).json({ error: "Name must be between 2 and 100 characters." });
-    return;
+    if (!name || name.length < 2 || name.length > 100) {
+      res.status(400).json({ error: "Name must be between 2 and 100 characters." });
+      return;
+    }
+
+    if (!email || !EMAIL_REGEX.test(email) || email.length > 254) {
+      res.status(400).json({ error: "Please enter a valid email address." });
+      return;
+    }
+
+    if (
+      !rawPassword ||
+      rawPassword.length < 8 ||
+      rawPassword.length > 128 ||
+      !/[A-Za-z]/.test(rawPassword) ||
+      !/[0-9]/.test(rawPassword)
+    ) {
+      res.status(400).json({
+        error: "Password must be 8–128 characters and include at least one letter and one number.",
+      });
+      return;
+    }
+
+    if (organization.length > 150) {
+      res.status(400).json({ error: "Organization name cannot exceed 150 characters." });
+      return;
+    }
+
+    const validRoles: UserRole[] = ["student", "educator", "researcher", "donor", "advocate"];
+    const role = validRoles.includes(rawRole as UserRole) ? (rawRole as UserRole) : "advocate";
+
+    const existing = await findUserByEmail(email);
+    if (existing) {
+      res.status(409).json({ error: "An account with this email address already exists." });
+      return;
+    }
+
+    if (!hasDatabase() && usersByEmail.size >= MAX_USERS) {
+      res.status(503).json({ error: "Registration limit reached. Please try again later." });
+      return;
+    }
+
+    let user: UserRecord;
+    try {
+      user = await createUser(name, email, rawPassword, role, organization || undefined);
+    } catch (err) {
+      const pgCode = (err as { code?: string; cause?: { code?: string } })?.code ?? (err as { cause?: { code?: string } })?.cause?.code;
+      if (pgCode === "23505") {
+        res.status(409).json({ error: "An account with this email address already exists." });
+        return;
+      }
+      throw err;
+    }
+
+    const rawToken = await createSession(user.id);
+    setSessionCookie(res, rawToken);
+
+    res.status(201).json({ user: toPublicUser(user) });
+  } catch (err) {
+    next(err);
   }
-
-  if (!email || !EMAIL_REGEX.test(email) || email.length > 254) {
-    res.status(400).json({ error: "Please enter a valid email address." });
-    return;
-  }
-
-  if (
-    !rawPassword ||
-    rawPassword.length < 8 ||
-    rawPassword.length > 128 ||
-    !/[A-Za-z]/.test(rawPassword) ||
-    !/[0-9]/.test(rawPassword)
-  ) {
-    res.status(400).json({
-      error: "Password must be 8–128 characters and include at least one letter and one number.",
-    });
-    return;
-  }
-
-  if (organization.length > 150) {
-    res.status(400).json({ error: "Organization name cannot exceed 150 characters." });
-    return;
-  }
-
-  const validRoles: UserRole[] = ["student", "educator", "researcher", "donor", "advocate"];
-  const role = validRoles.includes(rawRole as UserRole) ? (rawRole as UserRole) : "advocate";
-
-  if (usersByEmail.has(email)) {
-    res.status(409).json({ error: "An account with this email address already exists." });
-    return;
-  }
-
-  if (usersByEmail.size >= MAX_USERS) {
-    res.status(503).json({ error: "Registration limit reached. Please try again later." });
-    return;
-  }
-
-  const user = await registerUser(name, email, rawPassword, role, organization || undefined);
-
-  const rawToken = createSession(user.id);
-  setSessionCookie(res, rawToken);
-
-  res.status(201).json({ user: toPublicUser(user) });
 });
 
 // GET /api/auth/me
-router.get("/auth/me", (req: Request, res: Response): void => {
-  const rawToken = extractRawToken(req);
-  if (!rawToken) {
-    res.status(401).json({ error: "Unauthorized: No active session." });
-    return;
-  }
+router.get("/auth/me", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const rawToken = extractRawToken(req);
+    if (!rawToken) {
+      res.status(401).json({ error: "Unauthorized: No active session." });
+      return;
+    }
 
-  const tokenHash = hashToken(rawToken);
-  const session = sessionsByTokenHash.get(tokenHash);
-  if (!session || session.expiresAt < Date.now()) {
-    if (session) sessionsByTokenHash.delete(tokenHash);
-    clearSessionCookie(res);
-    res.status(401).json({ error: "Session expired or invalid." });
-    return;
-  }
+    const foundUser = await getSessionUser(hashToken(rawToken));
+    if (!foundUser) {
+      clearSessionCookie(res);
+      res.status(401).json({ error: "Session expired or invalid." });
+      return;
+    }
 
-  const foundUser = usersById.get(session.userId);
-  if (!foundUser) {
-    sessionsByTokenHash.delete(tokenHash);
-    clearSessionCookie(res);
-    res.status(401).json({ error: "Session expired or invalid." });
-    return;
+    res.json({ user: toPublicUser(foundUser) });
+  } catch (err) {
+    next(err);
   }
-
-  res.json({ user: toPublicUser(foundUser) });
 });
 
 // POST /api/auth/logout
-router.post("/auth/logout", (req: Request, res: Response): void => {
-  const rawToken = extractRawToken(req);
-  if (rawToken) {
-    sessionsByTokenHash.delete(hashToken(rawToken));
+router.post("/auth/logout", async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+  try {
+    const rawToken = extractRawToken(req);
+    if (rawToken) {
+      await deleteSession(hashToken(rawToken));
+    }
+    clearSessionCookie(res);
+    res.json({ message: "Successfully logged out." });
+  } catch (err) {
+    next(err);
   }
-  clearSessionCookie(res);
-  res.json({ message: "Successfully logged out." });
 });
 
 export default router;
